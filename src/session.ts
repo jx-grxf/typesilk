@@ -300,6 +300,7 @@ export class TypingSession {
         seconds: durationMs / 1000,
         series,
         reward: outcome.reward,
+        counted: outcome.human,
         xp: profile.xp,
         failedAt: failed ? { word: failedAtWord + 1, total: this.fixedLength } : null,
         weakKeys: weakKeys(profile.keys),

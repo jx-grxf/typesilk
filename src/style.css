@@ -275,6 +275,7 @@ body.show-results #results { opacity: 1; visibility: visible; }
 .hero.best .hero-number { color: var(--accent); }
 .hero-unit { font-size: clamp(1.6rem, 3vw, 3rem); font-style: italic; color: var(--muted); }
 .badge { margin-top: 0.9rem; font-size: 1.5rem; font-style: italic; }
+.badge.quiet { color: var(--muted); font-size: 1.1rem; }
 .source { margin-top: 0.3rem; color: var(--muted); font-size: 1.1rem; }
 
 .coach {

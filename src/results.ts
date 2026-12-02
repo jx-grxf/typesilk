@@ -17,6 +17,8 @@ export type ResultData = {
   seconds: number;
   series: number[];
   reward: RunReward;
+  /** False when the rhythm or raw speed looked scripted, so the run set no record. */
+  counted: boolean;
   xp: number;
   failedAt: { word: number; total: number } | null;
   weakKeys: string[];
@@ -185,6 +187,7 @@ function badgeText(data: ResultData): string {
   if (daily?.first) return `Daily #${daily.number} done. Same words for everyone today.`;
   if (daily) return `Practice run. Your first try at daily #${daily.number} was ${Math.round(daily.firstWpm ?? 0)} wpm.`;
   if (failedAt) return `Broken at word ${failedAt.word} of ${failedAt.total}.`;
+  if (!data.counted) return "not counted";
   if (reward.isBest) return `New best, up ${Math.round(data.wpm - (reward.previousBest ?? 0))} wpm.`;
   if (reward.previousBest === null) {
     return reward.recorded ? "First run. Your ghost is ready." : "Too short to count as a record.";
@@ -212,6 +215,10 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   const badge = document.createElement("p");
   badge.className = "badge";
   badge.textContent = badgeText(data);
+  if (!data.counted && !data.daily && !data.failedAt) {
+    badge.classList.add("quiet");
+    badge.title = "Too fast or too even for a person typing, so it sets no record.";
+  }
   headline.append(hero, badge);
   if (data.source) {
     const source = document.createElement("p");

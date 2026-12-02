@@ -54,6 +54,22 @@ describe("recordRun", () => {
     expect(profile.tests).toBe(2);
   });
 
+  it("never makes a scripted run a personal best", () => {
+    const profile = emptyProfile();
+    const even = recordRun(profile, run({ gaps: Array(60).fill(50), wpm: 120 }), "2026-11-01");
+    const fast = recordRun(profile, run({ rawWpm: 260, wpm: 255 }), "2026-11-01");
+    expect(even.human).toBe(false);
+    expect(fast.human).toBe(false);
+    expect(even.reward.recorded || fast.reward.recorded).toBe(false);
+    expect(profile.bests).toEqual({});
+    expect(profile.history).toEqual([]);
+
+    const honest = recordRun(profile, run(), "2026-11-01");
+    expect(honest.human).toBe(true);
+    expect(honest.reward.recorded).toBe(true);
+    expect(profile.bests["time:30:english::"]?.wpm).toBe(70);
+  });
+
   it("counts finished quotes", () => {
     const profile = emptyProfile();
     recordRun(profile, run({ mode: "quote", quoteLength: "short" }), "2026-11-01");

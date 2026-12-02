@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, plausible, recordDay, summary, yearGrid, type Days } from "./activity";
+import { dayKey, implausibleReason, MAX_RAW_WPM, plausible, recordDay, summary, yearGrid, type Days } from "./activity";
 
 describe("plausible", () => {
   it("accepts a human rhythm and rejects an even, scripted one", () => {
@@ -11,6 +11,14 @@ describe("plausible", () => {
 
   it("rejects speeds no person reaches", () => {
     expect(plausible([], 400)).toBe(false);
+  });
+
+  it("draws the line at 250 raw wpm and says why", () => {
+    expect(MAX_RAW_WPM).toBe(250);
+    expect(plausible([], 250)).toBe(true);
+    expect(implausibleReason([], 251)).toBe("raw_wpm");
+    expect(implausibleReason([], Number.NaN)).toBe("raw_wpm");
+    expect(implausibleReason(Array(60).fill(50), 200)).toBe("rhythm");
   });
 });
 
