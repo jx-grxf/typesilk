@@ -6,12 +6,12 @@
   // a second public hostname would compete with the custom domain in search results
   "workers_dev": false,
   "preview_urls": false,
-  // only the API, public profiles and race rooms wake the worker; static files stay free and uncounted
+  // only the API, public profiles, race rooms and the gated admin page wake the worker; static files stay free and uncounted
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/u/*", "/race/*"]
+    "run_worker_first": ["/api/*", "/u/*", "/race/*", "/admin", "/admin/*", "/admin.html"]
   },
   "d1_databases": [
     {
@@ -30,10 +30,16 @@
     { "name": "RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
     { "name": "RATE_LIMIT_READ", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
   ],
-  // the secrets live on the worker: TICKET_SECRET, GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_SECRET
+  // the secrets live on the worker: TICKET_SECRET, GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_SECRET,
+  // ADMIN_USER_ID (the one account that may open /admin) and CF_ANALYTICS_TOKEN (Zone Analytics Read on this zone).
+  // /admin also needs the Cloudflare Access team domain and the AUD tag of its Access application below;
+  // while either is empty, /admin and /api/admin/* answer 404 to everyone.
   "vars": {
     "GITHUB_CLIENT_ID": "Ov23limoN97HnVMw0wUp",
-    "GOOGLE_CLIENT_ID": "1098901554589-ttrt5grdri3upmkhtn2gpgr5va5eq1bp.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "1098901554589-ttrt5grdri3upmkhtn2gpgr5va5eq1bp.apps.googleusercontent.com",
+    "CF_ZONE_ID": "355986ea16398b2cee05c6b9b0a15b9a",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
   },
   // the last two only exist so that a redirect rule on each zone can send them to the first
   "routes": [

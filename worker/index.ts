@@ -1,10 +1,12 @@
 import { deleteAccount, logout, readMe, updateNames } from "./account";
+import { adminPage, handleAdminApi, isAdminApi, isAdminPage } from "./admin";
 import { currentUser, handleAuth, type Provider, type SessionUser } from "./auth";
 import { isLanguage, issueTicket, readBoard, submitRun } from "./daily";
 import { clientKey, fail, type Env } from "./http";
 import { handleProfile } from "./profile";
 import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
+import { deviceCookie, raceDevice } from "./timeouts";
 
 export { RaceRoom } from "./race";
 
@@ -31,6 +33,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   // every read hits D1 or a provider, so reads count too, just against a roomier budget
   const limited = await (reading ? env.RATE_LIMIT_READ : env.RATE_LIMIT).limit({ key: clientKey(request) });
   if (!limited.success) return fail("rate_limited", 429);
+
+  if (isAdminApi(path)) return handleAdminApi(request, env, url);
 
   const auth = path.match(/^\/api\/auth\/(github|google)(\/callback)?$/);
   if (auth && method === "GET") {
@@ -89,12 +93,16 @@ async function racePage(request: Request, env: Env, url: URL): Promise<Response>
   const response = new Response(page.body, page);
   // a room link is for the people in it, not for search results
   response.headers.set("X-Robots-Tag", "noindex");
+  // the socket's own answer may not set a cookie in every browser, so the page hands out the device id first
+  const device = await raceDevice(request);
+  if (device.fresh) response.headers.append("Set-Cookie", deviceCookie(device));
   return response;
 }
 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    if (isAdminPage(url.pathname)) return adminPage(request, env, url);
     if (url.pathname.startsWith("/u/")) return publicProfilePage(request, env, url);
     if (url.pathname.startsWith("/race/")) return racePage(request, env, url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
