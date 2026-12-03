@@ -1,4 +1,4 @@
-import { GOALS, THEME_LEVELS, themeLevel, THEMES, type Settings } from "./settings";
+import { GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { WORD_LIST_SIZES } from "./words";
 
@@ -99,17 +99,24 @@ export function buildPanel(
   level: () => number,
 ): Segment[] {
   const segments: Segment[] = [];
-  const seg = <T,>(options: Option<T>[], value: T, on: (v: T) => void): HTMLElement => {
+  const seg = <T>(options: Option<T>[], value: T, on: (v: T) => void): HTMLElement => {
     const control = segment(options, value, on);
     segments.push(control);
     return control.root;
   };
   const onOff = (label: string, note: string, key: keyof Settings): HTMLElement =>
-    row(label, note, seg(
-      [{ label: "on", value: true }, { label: "off", value: false }],
-      s[key] as boolean,
-      (value) => change({ [key]: value }),
-    ));
+    row(
+      label,
+      note,
+      seg(
+        [
+          { label: "on", value: true },
+          { label: "off", value: false },
+        ],
+        s[key] as boolean,
+        (value) => change({ [key]: value }),
+      ),
+    );
 
   const volume = document.createElement("input");
   volume.type = "range";
@@ -138,61 +145,108 @@ export function buildPanel(
 
   root.append(
     group("Look"),
-    stacked(row("Theme", `more open up at level ${Object.values(THEME_LEVELS).join(", ").replace(/, (\d+)$/, " and $1")}`, seg(
-      THEMES.map((value) => ({ label: value, value, locked: () => (themeLevel(value) > level() ? `from level ${themeLevel(value)}` : null) })),
-      s.theme,
-      (theme) => change({ theme }),
-    ))),
-    row("Layout", "tape glides, lines read ahead, classic keeps the setup on top", seg(
-      [
-        { label: "tape", value: "tape" as const },
-        { label: "lines", value: "lines" as const },
-        { label: "classic", value: "classic" as const },
-      ],
-      s.layout,
-      (layout) => change({ layout }),
-    )),
-    row("Font", "", seg(
-      [{ label: "serif", value: "serif" as const }, { label: "mono", value: "mono" as const }],
-      s.font,
-      (font) => change({ font }),
-    )),
-    row("Text size", "", seg(
-      [{ label: "small", value: "s" as const }, { label: "medium", value: "m" as const }, { label: "large", value: "l" as const }],
-      s.textSize,
-      (textSize) => change({ textSize }),
-    )),
+    stacked(
+      row(
+        "Theme",
+        `more open up at level ${Object.values(THEME_LEVELS)
+          .join(", ")
+          .replace(/, (\d+)$/, " and $1")}`,
+        seg(
+          THEMES.map((value) => ({
+            label: value,
+            value,
+            locked: () => (themeLevel(value) > level() ? `from level ${themeLevel(value)}` : null),
+          })),
+          s.theme,
+          (theme) => change({ theme }),
+        ),
+      ),
+    ),
+    row(
+      "Layout",
+      "tape glides, lines read ahead, classic keeps the setup on top",
+      seg(
+        [
+          { label: "tape", value: "tape" as const },
+          { label: "lines", value: "lines" as const },
+          { label: "classic", value: "classic" as const },
+        ],
+        s.layout,
+        (layout) => change({ layout }),
+      ),
+    ),
+    row(
+      "Font",
+      "",
+      seg(
+        [
+          { label: "serif", value: "serif" as const },
+          { label: "mono", value: "mono" as const },
+        ],
+        s.font,
+        (font) => change({ font }),
+      ),
+    ),
+    row(
+      "Text size",
+      "",
+      seg(
+        [
+          { label: "small", value: "s" as const },
+          { label: "medium", value: "m" as const },
+          { label: "large", value: "l" as const },
+        ],
+        s.textSize,
+        (textSize) => change({ textSize }),
+      ),
+    ),
     group("Words"),
-    row("Word list", "most common words; English goes to 20k, German to 10k, Spanish and French to 1k", seg(
-      WORD_LIST_SIZES.map((value) => ({ label: value, value })),
-      s.wordList,
-      (wordList) => change({ wordList }),
-    )),
+    row(
+      "Word list",
+      "most common words; English goes to 20k, German to 10k, Spanish and French to 1k",
+      seg(
+        WORD_LIST_SIZES.map((value) => ({ label: value, value })),
+        s.wordList,
+        (wordList) => change({ wordList }),
+      ),
+    ),
     group("Caret"),
-    row("Shape", "", seg(
-      [
-        { label: "line", value: "line" as const },
-        { label: "block", value: "block" as const },
-        { label: "underline", value: "underline" as const },
-      ],
-      s.caret,
-      (caret) => change({ caret }),
-    )),
-    row("Movement", "off jumps, snappy follows, smooth glides", seg(
-      [
-        { label: "off", value: "off" as const },
-        { label: "snappy", value: "snappy" as const },
-        { label: "smooth", value: "smooth" as const },
-      ],
-      s.caretMotion,
-      (caretMotion) => change({ caretMotion }),
-    )),
+    row(
+      "Shape",
+      "",
+      seg(
+        [
+          { label: "line", value: "line" as const },
+          { label: "block", value: "block" as const },
+          { label: "underline", value: "underline" as const },
+        ],
+        s.caret,
+        (caret) => change({ caret }),
+      ),
+    ),
+    row(
+      "Movement",
+      "off jumps, snappy follows, smooth glides",
+      seg(
+        [
+          { label: "off", value: "off" as const },
+          { label: "snappy", value: "snappy" as const },
+          { label: "smooth", value: "smooth" as const },
+        ],
+        s.caretMotion,
+        (caretMotion) => change({ caretMotion }),
+      ),
+    ),
     group("Every day"),
-    row("Daily goal", "words per day, shown next to your streak", seg(
-      GOALS.map((value) => ({ label: value === 0 ? "off" : String(value), value: value as number })),
-      s.dailyGoal,
-      (dailyGoal) => change({ dailyGoal }),
-    )),
+    row(
+      "Daily goal",
+      "words per day, shown next to your streak",
+      seg(
+        GOALS.map((value) => ({ label: value === 0 ? "off" : String(value), value: value as number })),
+        s.dailyGoal,
+        (dailyGoal) => change({ dailyGoal }),
+      ),
+    ),
     group("While typing"),
     onOff("Focus", "everything but the text fades out", "focusMode"),
     onOff("Live stats", "speed and accuracy above the text", "liveStats"),
@@ -202,11 +256,15 @@ export function buildPanel(
     onOff("Ghost", "race the caret of your best run", "ghost"),
     group("Sound"),
     onOff("Keyboard sound", "recorded keystrokes", "sound"),
-    row("Pack", "recorded on three keyboards and a typewriter", seg(
-      SOUND_PACKS.map((value) => ({ label: value, value })),
-      s.soundPack,
-      (soundPack) => change({ soundPack }),
-    )),
+    row(
+      "Pack",
+      "recorded on three keyboards and a typewriter",
+      seg(
+        SOUND_PACKS.map((value) => ({ label: value, value })),
+        s.soundPack,
+        (soundPack) => change({ soundPack }),
+      ),
+    ),
     row("Volume", "", volume),
     group("Data"),
     row("Public profile", "off until you turn it on; no per-letter stats, not indexed", publicSlot()),

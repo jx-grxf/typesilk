@@ -1,8 +1,8 @@
 import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
 import { currentUser } from "./auth";
-import { fail, json, type Env } from "./http";
-import { removedBests, withinLimits, type RemovedBest } from "./profile-limits";
+import { type Env, fail, json } from "./http";
+import { type RemovedBest, removedBests, withinLimits } from "./profile-limits";
 import { deviceIdSchema, parseBody, profileBody } from "./schemas";
 
 type Share = { device: string; data: string };
@@ -14,18 +14,24 @@ const MAX_DEVICES = 12;
 const MAX_PROFILE_BYTES = 256 * 1024;
 
 async function epochOf(db: D1Database, userId: string): Promise<number> {
-  const row = await db.prepare("SELECT profile_epoch FROM users WHERE id = ?").bind(userId).first<{ profile_epoch: number }>();
+  const row = await db
+    .prepare("SELECT profile_epoch FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ profile_epoch: number }>();
   return row?.profile_epoch ?? 0;
 }
 
 async function sharesOf(db: D1Database, userId: string): Promise<Share[]> {
-  const { results } = await db.prepare("SELECT device, data FROM profile_shares WHERE user_id = ? ORDER BY updated_at")
-    .bind(userId).all<Share>();
+  const { results } = await db
+    .prepare("SELECT device, data FROM profile_shares WHERE user_id = ? ORDER BY updated_at")
+    .bind(userId)
+    .all<Share>();
   return results;
 }
 
 // shares stored before the limits existed are held to them on the way out as well
-const parse = (share: Share, removed: RemovedBest[] = []): Profile => withinLimits(sanitizeProfile(JSON.parse(share.data)), removed);
+const parse = (share: Share, removed: RemovedBest[] = []): Profile =>
+  withinLimits(sanitizeProfile(JSON.parse(share.data)), removed);
 
 /** Everything the account knows except what `device` itself sent. */
 function othersOf(shares: Share[], device: string, removed: RemovedBest[]): Profile {
@@ -34,13 +40,27 @@ function othersOf(shares: Share[], device: string, removed: RemovedBest[]): Prof
 }
 
 async function readProfile(db: D1Database, userId: string, device: string): Promise<SharedProfile> {
-  const [epoch, shares, removed] = await Promise.all([epochOf(db, userId), sharesOf(db, userId), removedBests(db, userId)]);
+  const [epoch, shares, removed] = await Promise.all([
+    epochOf(db, userId),
+    sharesOf(db, userId),
+    removedBests(db, userId),
+  ]);
   return { epoch, profile: othersOf(shares, device, removed) };
 }
 
 /** Stores the device's share unless the account was reset since the device last heard of it. */
-async function writeProfile(db: D1Database, userId: string, device: string, epoch: number, share: unknown): Promise<SharedProfile & { stale: boolean }> {
-  const [shares, current, removed] = await Promise.all([sharesOf(db, userId), epochOf(db, userId), removedBests(db, userId)]);
+async function writeProfile(
+  db: D1Database,
+  userId: string,
+  device: string,
+  epoch: number,
+  share: unknown,
+): Promise<SharedProfile & { stale: boolean }> {
+  const [shares, current, removed] = await Promise.all([
+    sharesOf(db, userId),
+    epochOf(db, userId),
+    removedBests(db, userId),
+  ]);
   const others = othersOf(shares, device, removed);
   if (epoch !== current) return { epoch: current, profile: others, stale: true };
 
@@ -52,20 +72,24 @@ async function writeProfile(db: D1Database, userId: string, device: string, epoc
     const archive = shares.find((row) => row.device === ARCHIVE);
     const folded = mergeProfiles([...(archive ? [parse(archive, removed)] : []), parse(oldest, removed)]);
     statements.push(
-      db.prepare(
-        `INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, ?)
+      db
+        .prepare(
+          `INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (user_id, device) DO UPDATE SET data = excluded.data`,
-      ).bind(userId, ARCHIVE, JSON.stringify(folded), 0),
+        )
+        .bind(userId, ARCHIVE, JSON.stringify(folded), 0),
       db.prepare("DELETE FROM profile_shares WHERE user_id = ? AND device = ?").bind(userId, oldest.device),
     );
   }
   // the epoch is checked again inside the write, so a reset that lands in between still wins
   statements.push(
-    db.prepare(
-      `INSERT INTO profile_shares (user_id, device, data, updated_at)
+    db
+      .prepare(
+        `INSERT INTO profile_shares (user_id, device, data, updated_at)
        SELECT ?, ?, ?, ? WHERE (SELECT profile_epoch FROM users WHERE id = ?) = ?
        ON CONFLICT (user_id, device) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-    ).bind(userId, device, JSON.stringify(withinLimits(sanitizeProfile(share), removed)), now, userId, epoch),
+      )
+      .bind(userId, device, JSON.stringify(withinLimits(sanitizeProfile(share), removed)), now, userId, epoch),
   );
   await db.batch(statements);
   return { epoch, profile: others, stale: false };

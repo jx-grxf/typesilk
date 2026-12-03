@@ -1,21 +1,21 @@
 import { implausibleReason } from "../src/activity";
 import {
+  type ClientMessage,
   COUNTDOWN_MS,
   DEFAULT_SETUP,
   isRaceSetup,
   maxChars,
-  raceWords,
-  REMOVED_CLOSE,
-  type ClientMessage,
   type RacePhase,
   type RacePlayer,
   type RaceSetup,
+  REMOVED_CLOSE,
   type RoomState,
+  raceWords,
   type ServerMessage,
 } from "../src/race-protocol";
-import { replay, type RunLog } from "../src/replay";
-import { fail, type Env } from "./http";
-import { dropRoom, flagFinish, publishRoom, type FlagReason, type RoomPlayer } from "./race-registry";
+import { type RunLog, replay } from "../src/replay";
+import { type Env, fail } from "./http";
+import { dropRoom, type FlagReason, flagFinish, publishRoom, type RoomPlayer } from "./race-registry";
 import { raceLog } from "./schemas";
 
 const MAX_PLAYERS = 2;
@@ -67,7 +67,10 @@ export class RaceRoom implements DurableObject {
   /** Devices and accounts removed from this room; they stay out for as long as the room exists. */
   private kicked = new Set<string>();
 
-  constructor(private readonly state: DurableObjectState, private readonly env: Env) {
+  constructor(
+    private readonly state: DurableObjectState,
+    private readonly env: Env,
+  ) {
     void state.blockConcurrencyWhile(async () => {
       this.kicked = new Set((await state.storage.get<string[]>("kicked")) ?? []);
       this.createdAt = (await state.storage.get<number>("created")) ?? 0;
@@ -163,7 +166,8 @@ export class RaceRoom implements DurableObject {
 
     switch (message.t) {
       case "setup":
-        if (conn.id !== this.host || this.phase !== "lobby" || !isRaceSetup(message.setup)) return this.error(conn, "not_allowed");
+        if (conn.id !== this.host || this.phase !== "lobby" || !isRaceSetup(message.setup))
+          return this.error(conn, "not_allowed");
         this.setup = { language: message.setup.language, words: message.setup.words };
         for (const other of this.conns) other.ready = false;
         return this.broadcast();
@@ -198,19 +202,24 @@ export class RaceRoom implements DurableObject {
     this.round++;
     this.startAt = Date.now() + COUNTDOWN_MS;
     this.broadcast(COUNTDOWN_MS);
-    this.timers.push(setTimeout(() => {
-      this.phase = "racing";
-      this.broadcast();
-    }, COUNTDOWN_MS));
+    this.timers.push(
+      setTimeout(() => {
+        this.phase = "racing";
+        this.broadcast();
+      }, COUNTDOWN_MS),
+    );
     const round = this.round;
-    this.timers.push(setTimeout(() => {
-      if (this.round === round && this.phase === "racing") this.end();
-    }, COUNTDOWN_MS + MAX_RACE_MS));
+    this.timers.push(
+      setTimeout(() => {
+        if (this.round === round && this.phase === "racing") this.end();
+      }, COUNTDOWN_MS + MAX_RACE_MS),
+    );
   }
 
   private progress(conn: Conn, chars: unknown): void {
     if (this.phase !== "racing" || conn.finish) return;
-    if (!Number.isInteger(chars) || (chars as number) < 0 || (chars as number) > maxChars(this.words)) return this.error(conn, "bad_progress");
+    if (!Number.isInteger(chars) || (chars as number) < 0 || (chars as number) > maxChars(this.words))
+      return this.error(conn, "bad_progress");
     conn.chars = chars as number;
     this.send({ t: "progress", id: conn.id, chars: conn.chars }, conn);
     if (Date.now() - this.publishedAt > PROGRESS_PUBLISH_MS) this.publish();
@@ -225,22 +234,25 @@ export class RaceRoom implements DurableObject {
     const result = replay(this.words, log);
     const reason: FlagReason | null = !result.finished
       ? "unfinished"
-      : implausibleReason(log.gaps.slice(1), result.rawWpm) ?? (result.durationMs > elapsed + CLOCK_SLACK_MS ? "too_fast" : null);
+      : (implausibleReason(log.gaps.slice(1), result.rawWpm) ??
+        (result.durationMs > elapsed + CLOCK_SLACK_MS ? "too_fast" : null));
     const honest = reason === null;
     if (reason) {
-      this.background(flagFinish(this.env.DB, {
-        code: this.code,
-        round: this.round,
-        name: conn.name,
-        user: conn.user,
-        device: conn.device,
-        wpm: result.wpm,
-        rawWpm: result.rawWpm,
-        accuracy: result.accuracy,
-        durationMs: result.durationMs,
-        elapsedMs: elapsed,
-        reason,
-      }));
+      this.background(
+        flagFinish(this.env.DB, {
+          code: this.code,
+          round: this.round,
+          name: conn.name,
+          user: conn.user,
+          device: conn.device,
+          wpm: result.wpm,
+          rawWpm: result.rawWpm,
+          accuracy: result.accuracy,
+          durationMs: result.durationMs,
+          elapsedMs: elapsed,
+          reason,
+        }),
+      );
     }
     const placed = this.conns.filter((other) => other.finish?.place != null).length;
     conn.finish = { wpm: result.wpm, accuracy: result.accuracy, ms: elapsed, place: honest ? placed + 1 : null };
@@ -284,7 +296,9 @@ export class RaceRoom implements DurableObject {
   }
 
   private isKicked(device: string | null, user: string | null): boolean {
-    return (device !== null && this.kicked.has(`device:${device}`)) || (user !== null && this.kicked.has(`user:${user}`));
+    return (
+      (device !== null && this.kicked.has(`device:${device}`)) || (user !== null && this.kicked.has(`user:${user}`))
+    );
   }
 
   /** Closes the player's socket and keeps their device and account out of this room for good. */
@@ -334,21 +348,39 @@ export class RaceRoom implements DurableObject {
     if (!this.code) return;
     this.stamp = Math.max(Date.now(), this.stamp + 1);
     this.publishedAt = Date.now();
-    const players: RoomPlayer[] = this.conns.map(({ id, name, ready, chars, finish, left, device, user }) => ({ id, name, ready, chars, finish, left, device, user }));
-    this.background(publishRoom(this.env.DB, {
-      code: this.code,
-      phase: this.phase,
-      round: this.round,
-      players,
-      createdAt: this.createdAt || this.stamp,
-      updatedAt: this.stamp,
-      expiresAt: this.stamp + ROOM_TTL_MS,
+    const players: RoomPlayer[] = this.conns.map(({ id, name, ready, chars, finish, left, device, user }) => ({
+      id,
+      name,
+      ready,
+      chars,
+      finish,
+      left,
+      device,
+      user,
     }));
+    this.background(
+      publishRoom(this.env.DB, {
+        code: this.code,
+        phase: this.phase,
+        round: this.round,
+        players,
+        createdAt: this.createdAt || this.stamp,
+        updatedAt: this.stamp,
+        expiresAt: this.stamp + ROOM_TTL_MS,
+      }),
+    );
   }
 
   private broadcast(startsIn: number | null = null): void {
     this.publish();
-    const players: RacePlayer[] = this.conns.map(({ id, name, ready, chars, finish, left }) => ({ id, name, ready, chars, finish, left }));
+    const players: RacePlayer[] = this.conns.map(({ id, name, ready, chars, finish, left }) => ({
+      id,
+      name,
+      ready,
+      chars,
+      finish,
+      left,
+    }));
     for (const conn of this.conns) {
       if (conn.left) continue;
       const room: RoomState = {

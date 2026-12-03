@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { awardBadges, BADGES, showcase, type RunFacts } from "./badges";
+import { awardBadges, BADGES, type RunFacts, showcase } from "./badges";
 import { emptyProfile } from "./profile";
 
 const run = (overrides: Partial<RunFacts> = {}): RunFacts => ({
-  mode: "time", seconds: 60, wpm: 80, accuracy: 97, consistency: 80, words: 80, finished: true, quoteLength: null,
-  language: "english", backspaces: 3, saidName: false, firstToday: false, newBest: false, ...overrides,
+  mode: "time",
+  seconds: 60,
+  wpm: 80,
+  accuracy: 97,
+  consistency: 80,
+  words: 80,
+  finished: true,
+  quoteLength: null,
+  language: "english",
+  backspaces: 3,
+  saidName: false,
+  firstToday: false,
+  newBest: false,
+  ...overrides,
 });
 
 describe("badges", () => {
@@ -31,7 +43,8 @@ describe("badges", () => {
 
   it("finds the newer secrets", () => {
     const at = new Date(2026, 10, 2, 14);
-    const ids = (r: RunFacts | null, when = at, profile = emptyProfile()): string[] => awardBadges(profile, r, when).map((b) => b.id);
+    const ids = (r: RunFacts | null, when = at, profile = emptyProfile()): string[] =>
+      awardBadges(profile, r, when).map((b) => b.id);
     expect(ids(run({ wpm: 42.3, accuracy: 100, seconds: 30 }))).toContain("answer");
     expect(ids(run({ wpm: 96.6, accuracy: 97.4 }))).toContain("mirror");
     expect(ids(run({ wpm: 97, accuracy: 100 }))).not.toContain("mirror");
@@ -48,18 +61,31 @@ describe("badges", () => {
 
   it("reads history for the habit secrets", () => {
     const now = new Date(2026, 10, 2, 14);
-    const recent = (key: string, wpm: number, minutesAgo: number) => ({ key, wpm, at: now.getTime() - minutesAgo * 60_000 });
+    const recent = (key: string, wpm: number, minutesAgo: number) => ({
+      key,
+      wpm,
+      at: now.getTime() - minutesAgo * 60_000,
+    });
 
-    const busy = { ...emptyProfile(), history: Array.from({ length: 10 }, (_, i) => recent("time:30:english", 80, i * 5)) };
+    const busy = {
+      ...emptyProfile(),
+      history: Array.from({ length: 10 }, (_, i) => recent("time:30:english", 80, i * 5)),
+    };
     expect(awardBadges(busy, run(), now).map((b) => b.id)).toContain("binge");
 
-    const traveller = { ...emptyProfile(), history: ["english", "german", "spanish"].map((lang, i) => recent(`time:30:${lang}`, 80, i * 30)) };
+    const traveller = {
+      ...emptyProfile(),
+      history: ["english", "german", "spanish"].map((lang, i) => recent(`time:30:${lang}`, 80, i * 30)),
+    };
     expect(awardBadges(traveller, run({ language: "french" }), now).map((b) => b.id)).toContain("world-tour");
 
     const slump = [90, 88, 92, 91, 89, 93, 90, 94, 91, 70].map((wpm, i) => recent("time:30:english", wpm, 200 - i));
     const comeback = { ...emptyProfile(), history: [...slump, recent("time:30:english", 101, 0)] };
     expect(awardBadges(comeback, run({ newBest: true }), now).map((b) => b.id)).toContain("comeback");
-    const steady = { ...emptyProfile(), history: [...slump.slice(0, 9), recent("time:30:english", 95, 1), recent("time:30:english", 101, 0)] };
+    const steady = {
+      ...emptyProfile(),
+      history: [...slump.slice(0, 9), recent("time:30:english", 95, 1), recent("time:30:english", 101, 0)],
+    };
     expect(awardBadges(steady, run({ newBest: true }), now).map((b) => b.id)).not.toContain("comeback");
   });
 

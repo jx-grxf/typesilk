@@ -48,7 +48,8 @@ function loadSync(storage: Storage): SyncState {
   };
 }
 
-const isEmpty = (profile: Profile): boolean => profile.tests === 0 && profile.xp === 0 && Object.keys(profile.keys).length === 0;
+const isEmpty = (profile: Profile): boolean =>
+  profile.tests === 0 && profile.xp === 0 && Object.keys(profile.keys).length === 0;
 
 /**
  * Holds the profile the app shows and mutates: this browser's share plus, when signed in, every

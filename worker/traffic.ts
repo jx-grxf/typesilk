@@ -1,4 +1,4 @@
-import { fail, json, type Env } from "./http";
+import { type Env, fail, json } from "./http";
 
 // Requests per client IP over the last day, read live from Cloudflare's analytics and never stored.
 // The free plan has no ASN and no min/max time on adaptive groups, so first and last seen come
@@ -78,7 +78,8 @@ export function groupByClient(zone: Zone): ClientTraffic[] {
     if (!entry.first || d.datetimeMinute < entry.first) entry.first = d.datetimeMinute;
     if (!entry.last || d.datetimeMinute > entry.last) entry.last = d.datetimeMinute;
   }
-  for (const { count, dimensions: d } of zone.agents ?? []) client(d.clientIP).agents.push({ agent: short(d.userAgent), requests: count });
+  for (const { count, dimensions: d } of zone.agents ?? [])
+    client(d.clientIP).agents.push({ agent: short(d.userAgent), requests: count });
   for (const { count, dimensions: d } of zone.statuses ?? []) {
     const statuses = client(d.clientIP).statuses;
     statuses[String(d.edgeResponseStatus)] = (statuses[String(d.edgeResponseStatus)] ?? 0) + count;
@@ -110,7 +111,11 @@ export async function readTraffic(env: Env, now = Date.now()): Promise<Response>
       headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         query: QUERY,
-        variables: { zone: env.CF_ZONE_ID, since: new Date(now - WINDOW_MS).toISOString(), until: new Date(now).toISOString() },
+        variables: {
+          zone: env.CF_ZONE_ID,
+          since: new Date(now - WINDOW_MS).toISOString(),
+          until: new Date(now).toISOString(),
+        },
       }),
     });
   } catch {

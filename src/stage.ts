@@ -1,5 +1,5 @@
-import { Spring, springEasing } from "./spring";
 import type { CaretMotion, CaretStyle, Layout } from "./settings";
+import { Spring, springEasing } from "./spring";
 
 const PRESS = springEasing(620, 24);
 const SHAKE = springEasing(1000, 18);
@@ -165,7 +165,8 @@ export class Stage {
     for (let i = 0; i < this.wordEls.length; i++) this.measureLetters(i);
     this.firstTop = this.wordPos[0]?.top ?? 0;
     this.caretTo(wordIndex, charIndex);
-    for (const spring of [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW]) spring.snap(spring.target);
+    for (const spring of [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW])
+      spring.snap(spring.target);
     this.render();
   }
 
@@ -196,7 +197,8 @@ export class Stage {
       this.scrollY.target = Math.max(0, (line - ACTIVE_LINE) * this.lineH);
     }
     if (this.instant) {
-      for (const spring of [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW]) spring.snap(spring.target);
+      for (const spring of [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW])
+        spring.snap(spring.target);
     }
   }
 
@@ -238,7 +240,13 @@ export class Stage {
     this.measureWords(wordIndex);
     this.measureLetters(wordIndex);
     if (this.letterFx) {
-      letter.animate([{ transform: "translateY(0.1em)", opacity: 0 }, { transform: "none", opacity: 1 }], PRESS);
+      letter.animate(
+        [
+          { transform: "translateY(0.1em)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        PRESS,
+      );
     }
   }
 
@@ -252,7 +260,13 @@ export class Stage {
     this.measureWords(wordIndex);
     this.measureLetters(wordIndex);
     if (this.letterFx) {
-      letter.animate([{ transform: "translateY(0.1em)", opacity: 0 }, { transform: "none", opacity: 1 }], PRESS);
+      letter.animate(
+        [
+          { transform: "translateY(0.1em)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        PRESS,
+      );
     }
   }
 
@@ -308,7 +322,17 @@ export class Stage {
   }
 
   update(dt: number, flow: number): boolean {
-    const springs = [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW, this.ghostX, this.ghostY, this.pulse, this.nudge];
+    const springs = [
+      this.scrollX,
+      this.scrollY,
+      this.caretX,
+      this.caretY,
+      this.caretW,
+      this.ghostX,
+      this.ghostY,
+      this.pulse,
+      this.nudge,
+    ];
     for (const spring of springs) spring.step(dt);
     this.flowLevel = flow;
     this.render();
@@ -326,14 +350,25 @@ export class Stage {
     const caretX = tape ? this.scrollX.x : this.caretX.x;
     const caretY = tape ? 0 : this.caretY.x;
     // line carets stretch with speed; block and underline carets take the width of the letter
-    const scaleX = this.caretStyle === "line"
-      ? (tape ? 1 : 1 + Math.min(Math.abs(this.caretX.v) / 1100, 2))
-      : Math.max(this.caretW.x, 2);
-    this.write("caret", this.caretEl, `translate3d(${(caretX + this.nudge.x).toFixed(2)}px,${caretY.toFixed(2)}px,0) scale(${scaleX.toFixed(3)},${this.pulse.x.toFixed(3)})`);
+    const scaleX =
+      this.caretStyle === "line"
+        ? tape
+          ? 1
+          : 1 + Math.min(Math.abs(this.caretX.v) / 1100, 2)
+        : Math.max(this.caretW.x, 2);
+    this.write(
+      "caret",
+      this.caretEl,
+      `translate3d(${(caretX + this.nudge.x).toFixed(2)}px,${caretY.toFixed(2)}px,0) scale(${scaleX.toFixed(3)},${this.pulse.x.toFixed(3)})`,
+    );
     if (this.ghostVisible) {
       this.write("ghost", this.ghostEl, `translate3d(${this.ghostX.x.toFixed(2)}px,${this.ghostY.x.toFixed(2)}px,0)`);
     }
-    this.write("scroller", this.scroller, `translate3d(${(-this.scrollX.x).toFixed(2)}px,${(-this.scrollY.x).toFixed(2)}px,0)`);
+    this.write(
+      "scroller",
+      this.scroller,
+      `translate3d(${(-this.scrollX.x).toFixed(2)}px,${(-this.scrollY.x).toFixed(2)}px,0)`,
+    );
     this.write("flow", this.flowEl, `scaleX(${Math.max(this.flowLevel, 0).toFixed(3)})`);
   }
 }

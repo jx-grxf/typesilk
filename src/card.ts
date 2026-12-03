@@ -16,7 +16,15 @@ const PAD = 72;
 function tokens(): Record<"bg" | "ink" | "muted" | "dim" | "rule" | "accent" | "face", string> {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string): string => style.getPropertyValue(name).trim();
-  return { bg: read("--bg"), ink: read("--ink"), muted: read("--muted"), dim: read("--dim"), rule: read("--rule"), accent: read("--accent"), face: read("--face") };
+  return {
+    bg: read("--bg"),
+    ink: read("--ink"),
+    muted: read("--muted"),
+    dim: read("--dim"),
+    rule: read("--rule"),
+    accent: read("--accent"),
+    face: read("--face"),
+  };
 }
 
 /** A share image in the current theme and typeface, drawn locally so nothing leaves the browser. */
@@ -38,7 +46,11 @@ export async function renderCard(data: CardData): Promise<Blob> {
   ctx.textAlign = "right";
   ctx.fillStyle = t.muted;
   ctx.font = `400 22px ${t.face}`;
-  ctx.fillText(new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(data.date), W - PAD, PAD + 8);
+  ctx.fillText(
+    new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(data.date),
+    W - PAD,
+    PAD + 8,
+  );
 
   ctx.textAlign = "left";
   ctx.fillStyle = t.accent;
@@ -99,7 +111,9 @@ export async function renderCard(data: CardData): Promise<Blob> {
   ctx.font = `400 20px ${t.face}`;
   ctx.fillText("typesilk.com", PAD, H - PAD + 20);
 
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no image"))), "image/png"));
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no image"))), "image/png"),
+  );
 }
 
 export async function copyCard(data: CardData): Promise<void> {

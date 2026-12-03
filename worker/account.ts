@@ -1,5 +1,5 @@
-import { clearSession, currentUser, enabledProviders, sessionToken, type SessionUser } from "./auth";
-import { fail, json, sha256, type Env } from "./http";
+import { clearSession, currentUser, enabledProviders, type SessionUser, sessionToken } from "./auth";
+import { type Env, fail, json, sha256 } from "./http";
 import { validUsername } from "./names";
 import { forgetPublicProfile } from "./public";
 import { namesBody, parseBody } from "./schemas";
@@ -7,7 +7,12 @@ import { namesBody, parseBody } from "./schemas";
 type PublicUser = { id: string; username: string | null; displayName: string | null; publicProfile: boolean };
 
 function publicUser(user: SessionUser): PublicUser {
-  return { id: user.id, username: user.username, displayName: user.display_name, publicProfile: user.public_profile === 1 };
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.display_name,
+    publicProfile: user.public_profile === 1,
+  };
 }
 
 export async function readMe(request: Request, env: Env): Promise<Response> {
@@ -28,7 +33,9 @@ export async function updateNames(request: Request, env: Env, user: SessionUser)
     return fail("username_locked", 409);
   }
   try {
-    await env.DB.prepare("UPDATE users SET username = ?, display_name = ? WHERE id = ?").bind(username, displayName, user.id).run();
+    await env.DB.prepare("UPDATE users SET username = ?, display_name = ? WHERE id = ?")
+      .bind(username, displayName, user.id)
+      .run();
   } catch (error) {
     if (String(error).includes("UNIQUE")) return fail("username_taken", 409);
     throw error;
@@ -52,6 +59,9 @@ export async function deleteAccount(request: Request, env: Env, user: SessionUse
 
 export async function logout(request: Request, env: Env): Promise<Response> {
   const token = sessionToken(request);
-  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(token)).run();
+  if (token)
+    await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?")
+      .bind(await sha256(token))
+      .run();
   return json({ ok: true }, 200, clearSession());
 }

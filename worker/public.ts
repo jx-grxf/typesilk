@@ -1,9 +1,9 @@
 import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
-import { toPublic, type PublicProfile } from "../src/public-profile-data";
+import { type PublicProfile, toPublic } from "../src/public-profile-data";
 import type { SessionUser } from "./auth";
-import { fail, json, type Env } from "./http";
-import { removedBests, withinLimits, type RemovedBest } from "./profile-limits";
+import { type Env, fail, json } from "./http";
+import { type RemovedBest, removedBests, withinLimits } from "./profile-limits";
 import { parseBody, publicBody } from "./schemas";
 
 type Owner = { id: string; username: string; display_name: string | null };
@@ -19,7 +19,9 @@ const cacheKey = (origin: string, username: string): Request => new Request(new 
 async function loadPublic(env: Env, username: string): Promise<PublicProfile | null> {
   const owner = await env.DB.prepare(
     "SELECT id, username, display_name FROM users WHERE username = ? AND public_profile = 1 AND banned_at IS NULL",
-  ).bind(username).first<Owner>();
+  )
+    .bind(username)
+    .first<Owner>();
   if (!owner) return null;
   return toPublic(await publicStats(env.DB, owner.id), owner.username, owner.display_name);
 }
@@ -27,10 +29,16 @@ async function loadPublic(env: Env, username: string): Promise<PublicProfile | n
 /** The merged profile a public page shows, held to the speed limit and to the bests the admin removed. */
 export async function publicStats(db: D1Database, userId: string): Promise<Profile> {
   const [{ results }, removed] = await Promise.all([
-    db.prepare("SELECT data FROM profile_shares WHERE user_id = ? LIMIT ?").bind(userId, MAX_SHARES).all<{ data: string }>(),
+    db
+      .prepare("SELECT data FROM profile_shares WHERE user_id = ? LIMIT ?")
+      .bind(userId, MAX_SHARES)
+      .all<{ data: string }>(),
     removedBests(db, userId),
   ]);
-  return shownStats(results.map((row) => row.data), removed);
+  return shownStats(
+    results.map((row) => row.data),
+    removed,
+  );
 }
 
 export function shownStats(shares: string[], removed: RemovedBest[]): Profile {
@@ -54,7 +62,10 @@ export async function readPublicProfile(request: Request, env: Env, name: string
     body = (await hit.json()) as PublicProfile | null;
   } else {
     body = await loadPublic(env, username);
-    await cache?.put(key, new Response(JSON.stringify(body), { headers: { "Cache-Control": `public, max-age=${CACHE_SECONDS}` } }));
+    await cache?.put(
+      key,
+      new Response(JSON.stringify(body), { headers: { "Cache-Control": `public, max-age=${CACHE_SECONDS}` } }),
+    );
   }
   // browsers don't keep it, so turning a profile private takes effect on the next visit
   return body ? json(body) : fail("not_found", 404);
@@ -71,7 +82,9 @@ export async function setPublicProfile(request: Request, env: Env, user: Session
   if (!parsed.ok) return parsed.response;
   const body = parsed.data;
   if (!user.username) return fail("username_required", 409);
-  await env.DB.prepare("UPDATE users SET public_profile = ? WHERE id = ?").bind(body.public ? 1 : 0, user.id).run();
+  await env.DB.prepare("UPDATE users SET public_profile = ? WHERE id = ?")
+    .bind(body.public ? 1 : 0, user.id)
+    .run();
   await forgetPublicProfile(request, user.username);
   return json({ public: body.public });
 }

@@ -1,14 +1,14 @@
-import { showDailyRank } from "./account-view";
 import { prepareTicket } from "./account";
+import { showDailyRank } from "./account-view";
 import { dailyNumber, dailyWords } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
-import { MIN_RATE_MS, consistency, rollingWpm, TypingEngine, wpm } from "./engine";
+import { consistency, MIN_RATE_MS, rollingWpm, TypingEngine, wpm } from "./engine";
 import { FlowMeter } from "./flow";
 import { localDay } from "./profile";
 import type { ProfileStore } from "./profile-store";
 import { setupName } from "./profile-view";
 import { QuietGate } from "./quiet-gate";
-import { customWords, pickQuote, quoteLength, type Quote } from "./quotes";
+import { customWords, pickQuote, type Quote, quoteLength } from "./quotes";
 import { recordRun } from "./record-run";
 import { BACKSPACE, CLEAR_WORD, RunRecorder } from "./replay";
 import { renderResults } from "./results";
@@ -22,7 +22,10 @@ const CHUNK = 50;
 const REFILL_AT = 30;
 const PROGRESS_RUNS = 40;
 const FALLBACK_TEXT = "Paste anything you like to practise here, a letter, notes or a page from a book.";
-const FONT_FAMILIES: Record<Settings["font"], string> = { serif: "Newsreader Variable", mono: "JetBrains Mono Variable" };
+const FONT_FAMILIES: Record<Settings["font"], string> = {
+  serif: "Newsreader Variable",
+  mono: "JetBrains Mono Variable",
+};
 
 type State = "idle" | "running" | "done" | "busy";
 type Spring = { duration: number; easing: string };
@@ -117,7 +120,8 @@ export class TypingSession {
   newTest(): void {
     const { settings } = this;
     const mode = settings.mode;
-    this.trainingKeys = mode === "train" ? [...weakKeys(this.store.profile.keys, 4), ...weakPairs(this.store.profile.pairs, 2)] : [];
+    this.trainingKeys =
+      mode === "train" ? [...weakKeys(this.store.profile.keys, 4), ...weakPairs(this.store.profile.pairs, 2)] : [];
     this.nextWords = () => [];
     let words: string[] = [];
     if (mode === "daily") {
@@ -128,15 +132,26 @@ export class TypingSession {
     } else if (mode === "custom") {
       words = customWords(settings.customText.trim() || FALLBACK_TEXT, settings.customShuffle);
     } else if (mode !== "zen") {
-      this.nextWords = mode === "train"
-        ? createTrainingSource(settings.language, this.trainingKeys, Math.random, settings.wordList)
-        : createWordSource(settings.language, { punctuation: settings.punctuation, numbers: settings.numbers, size: settings.wordList });
+      this.nextWords =
+        mode === "train"
+          ? createTrainingSource(settings.language, this.trainingKeys, Math.random, settings.wordList)
+          : createWordSource(settings.language, {
+              punctuation: settings.punctuation,
+              numbers: settings.numbers,
+              size: settings.wordList,
+            });
       const counted = mode === "words" || mode === "perfect" || mode === "train";
       words = this.nextWords(counted ? settings.count : CHUNK * 2);
     }
-    this.fixedLength = mode === "words" || mode === "perfect" || mode === "train" || mode === "quote" || mode === "custom" || mode === "daily"
-      ? words.length
-      : 0;
+    this.fixedLength =
+      mode === "words" ||
+      mode === "perfect" ||
+      mode === "train" ||
+      mode === "quote" ||
+      mode === "custom" ||
+      mode === "daily"
+        ? words.length
+        : 0;
     this.engine = new TypingEngine(words, mode === "zen");
     this.recorder.reset();
     if (mode === "daily") prepareTicket(dailyNumber(), settings.language);
@@ -144,7 +159,8 @@ export class TypingSession {
     this.backspaces = 0;
     this.flow.reset();
     this.stage.reset(this.engine.words);
-    this.ghostSeries = settings.ghost && !prefersReducedMotion ? (this.store.profile.bests[recordKey(settings)]?.series ?? null) : null;
+    this.ghostSeries =
+      settings.ghost && !prefersReducedMotion ? (this.store.profile.bests[recordKey(settings)]?.series ?? null) : null;
     this.stage.ghostVisible = this.ghostSeries !== null;
     document.body.classList.remove("focus", "show-results");
     this.state = "idle";
@@ -171,7 +187,11 @@ export class TypingSession {
     this.state = "busy";
     const fonts = this.fontsReady();
     if (!fromResults) {
-      await this.typingEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 70, easing: "ease-in", fill: "forwards" }).finished;
+      await this.typingEl.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 70,
+        easing: "ease-in",
+        fill: "forwards",
+      }).finished;
     }
     await fonts;
     if (fromResults) {
@@ -181,7 +201,10 @@ export class TypingSession {
     this.newTest();
     for (const animation of this.typingEl.getAnimations()) animation.cancel();
     this.typingEl.animate(
-      [{ opacity: 0, transform: "translateX(0.6rem)" }, { opacity: 1, transform: "none" }],
+      [
+        { opacity: 0, transform: "translateX(0.6rem)" },
+        { opacity: 1, transform: "none" },
+      ],
       { duration: this.spring.duration, easing: this.spring.easing },
     );
   }
@@ -239,9 +262,10 @@ export class TypingSession {
       this.hudText = text;
     }
     // the first second of a run swings too wildly to be worth showing
-    const live = settings.liveStats && this.state === "running" && ms >= 1000
-      ? `${Math.round(wpm(engine.correctChars, ms))} wpm  ${Math.floor(engine.accuracy)}%`
-      : "";
+    const live =
+      settings.liveStats && this.state === "running" && ms >= 1000
+        ? `${Math.round(wpm(engine.correctChars, ms))} wpm  ${Math.floor(engine.accuracy)}%`
+        : "";
     if (live !== this.liveText) {
       this.liveEl.textContent = live;
       this.liveText = live;
@@ -249,7 +273,8 @@ export class TypingSession {
   }
 
   private setEscLabel(): void {
-    $("esc-label").textContent = this.state === "running" && this.openEnded ? "finish" : this.state === "running" ? "stop" : "settings";
+    $("esc-label").textContent =
+      this.state === "running" && this.openEnded ? "finish" : this.state === "running" ? "stop" : "settings";
   }
 
   finish(durationMs: number, failedAtWord: number | null = null): void {
@@ -268,25 +293,29 @@ export class TypingSession {
     const failed = failedAtWord !== null;
     const daily = settings.mode === "daily" ? dailyNumber() : null;
     const quote = settings.mode === "quote" ? this.currentQuote : null;
-    const outcome = recordRun(profile, {
-      key,
-      mode: settings.mode,
-      language: settings.language,
-      daily,
-      wpm: rate,
-      rawWpm: raw,
-      accuracy: engine.accuracy,
-      chars: engine.correctChars,
-      durationMs,
-      samples: this.samples,
-      series,
-      gaps: this.gaps,
-      words: engine.wordIndex,
-      failed,
-      quoteLength: quote ? quoteLength(quote) : null,
-      backspaces: this.backspaces,
-      saidName: engine.inputs.some((input) => input.toLowerCase() === "typesilk"),
-    }, localDay());
+    const outcome = recordRun(
+      profile,
+      {
+        key,
+        mode: settings.mode,
+        language: settings.language,
+        daily,
+        wpm: rate,
+        rawWpm: raw,
+        accuracy: engine.accuracy,
+        chars: engine.correctChars,
+        durationMs,
+        samples: this.samples,
+        series,
+        gaps: this.gaps,
+        words: engine.wordIndex,
+        failed,
+        quoteLength: quote ? quoteLength(quote) : null,
+        backspaces: this.backspaces,
+        saidName: engine.inputs.some((input) => input.toLowerCase() === "typesilk"),
+      },
+      localDay(),
+    );
     this.store.save();
     this.hooks.afterRun(outcome.firstToday);
 
@@ -306,7 +335,10 @@ export class TypingSession {
         weakKeys: weakKeys(profile.keys),
         weakPairs: weakPairs(profile.pairs),
         trend: trend(profile.history, key),
-        progress: profile.history.filter((run) => run.key === key).slice(-PROGRESS_RUNS).map((run) => run.wpm),
+        progress: profile.history
+          .filter((run) => run.key === key)
+          .slice(-PROGRESS_RUNS)
+          .map((run) => run.wpm),
         streakDays: profile.streakDays,
         source: quote ? `${quote.author}, ${quote.work}` : null,
         keys: profile.keys,
@@ -314,7 +346,13 @@ export class TypingSession {
         setup: daily === null ? setupName(key) : `daily #${daily} · ${settings.language}`,
         badges: outcome.badges,
         daily: outcome.daily,
-        replay: settings.mode === "zen" ? null : { words: [...engine.words], log: { keys: [...this.recorder.log.keys], gaps: [...this.recorder.log.gaps] } },
+        replay:
+          settings.mode === "zen"
+            ? null
+            : {
+                words: [...engine.words],
+                log: { keys: [...this.recorder.log.keys], gaps: [...this.recorder.log.gaps] },
+              },
       });
       if (daily !== null && !failed) showDailyRank(this.resultsEl, daily, settings.language, this.recorder.log);
       document.body.classList.add("show-results");
@@ -341,7 +379,10 @@ export class TypingSession {
     if (this.state === "idle") this.start(now);
     const expected = engine.word[engine.input.length];
     // a pair only counts when its first letter went in right, or the time measures the fix
-    const previous = engine.input.length > 0 && engine.input === engine.word.slice(0, engine.input.length) ? engine.word[engine.input.length - 1] : undefined;
+    const previous =
+      engine.input.length > 0 && engine.input === engine.word.slice(0, engine.input.length)
+        ? engine.word[engine.input.length - 1]
+        : undefined;
     const gap = this.lastKeyAt > 0 ? now - this.lastKeyAt : null;
     this.lastKeyAt = now;
     if (gap !== null) this.gaps.push(gap);
@@ -350,7 +391,8 @@ export class TypingSession {
     if (result.kind !== "char") return;
 
     if (expected !== undefined) recordKeyStat(this.store.profile.keys, expected, result.correct, gap);
-    if (expected !== undefined && previous !== undefined) recordPair(this.store.profile.pairs, previous, expected, result.correct, gap);
+    if (expected !== undefined && previous !== undefined)
+      recordPair(this.store.profile.pairs, previous, expected, result.correct, gap);
     this.flow.key(now, result.correct, engine.streak);
     this.sound.key(code);
     stage.press(!result.correct);

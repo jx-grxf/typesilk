@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptyProfile } from "./profile";
-import { recordRun, type FinishedRun } from "./record-run";
+import { type FinishedRun, recordRun } from "./record-run";
 
 const human = Array.from({ length: 60 }, (_, i) => 90 + (i % 7) * 15);
 

@@ -107,7 +107,15 @@ describe("streak freeze", () => {
   });
 
   it("allows a new freeze in the next week", () => {
-    const { profile } = typedOn(["2026-11-02", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08", "2026-11-10"]);
+    const { profile } = typedOn([
+      "2026-11-02",
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-07",
+      "2026-11-08",
+      "2026-11-10",
+    ]);
     expect(profile.streakDays).toBe(7);
     expect(profile.frozen).toEqual(["2026-11-03", "2026-11-09"]);
   });
@@ -122,4 +130,3 @@ describe("streak freeze", () => {
     expect(pendingFreeze(emptyProfile(), "2026-11-05")).toBeNull();
   });
 });
-

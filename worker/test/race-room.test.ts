@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { wpm } from "../../src/engine";
 import { REMOVED_CLOSE, type ServerMessage } from "../../src/race-protocol";
 import { RaceRoom } from "../race";
-import { harness, OTHER_ID, type Harness } from "./harness";
+import { type Harness, harness, OTHER_ID } from "./harness";
 
 // The room runs here without the Workers runtime: its storage is a Map, its sockets are fakes, and
 // players are put in place the way /join would leave them, since a 101 answer can't be built in node.
@@ -37,7 +37,19 @@ function fakeState(storage = new Map<string, unknown>()) {
 }
 
 type Internals = {
-  conns: { id: string; name: string; socket: FakeSocket; left: boolean; device: string | null; user: string | null; finish: unknown; ready: boolean; chars: number; tokens: number; at: number }[];
+  conns: {
+    id: string;
+    name: string;
+    socket: FakeSocket;
+    left: boolean;
+    device: string | null;
+    user: string | null;
+    finish: unknown;
+    ready: boolean;
+    chars: number;
+    tokens: number;
+    at: number;
+  }[];
   host: string;
   code: string;
   phase: string;
@@ -59,18 +71,35 @@ async function openRoom(storage?: Map<string, unknown>) {
   fake = fakeState(storage);
   room = new RaceRoom(fake.state, h.env);
   inside = room as unknown as Internals;
-  if (!storage) expect((await room.fetch(new Request("https://race/init", { method: "POST", body: "ABCDEF" }))).status).toBe(200);
+  if (!storage)
+    expect((await room.fetch(new Request("https://race/init", { method: "POST", body: "ABCDEF" }))).status).toBe(200);
 }
 
 function seat(id: string, device: string | null, user: string | null = null) {
-  const conn: Internals["conns"][number] = { id, name: id, socket: new FakeSocket(), left: false, device, user, finish: null, ready: false, chars: 0, tokens: 40, at: Date.now() };
+  const conn: Internals["conns"][number] = {
+    id,
+    name: id,
+    socket: new FakeSocket(),
+    left: false,
+    device,
+    user,
+    finish: null,
+    ready: false,
+    chars: 0,
+    tokens: 40,
+    at: Date.now(),
+  };
   inside.conns.push(conn);
   if (!inside.host) inside.host = id;
   return conn;
 }
 
 const tryJoin = (device: string, user = "") =>
-  room.fetch(new Request("https://race/join", { headers: { Upgrade: "websocket", "X-Race-Name": "x", "X-Race-Device": device, "X-Race-User": user } }));
+  room.fetch(
+    new Request("https://race/join", {
+      headers: { Upgrade: "websocket", "X-Race-Name": "x", "X-Race-Device": device, "X-Race-User": user },
+    }),
+  );
 
 beforeEach(async () => {
   h = await harness();
@@ -115,7 +144,11 @@ describe("host kick", () => {
     expect((await tryJoin(HOST_DEVICE)).status).not.toBe(403);
   });
 
-  it.each([["themselves", "host"], ["nobody", "ghost"], ["a non-string id", 7]])("refuses a kick of %s", (_label, id) => {
+  it.each([
+    ["themselves", "host"],
+    ["nobody", "ghost"],
+    ["a non-string id", 7],
+  ])("refuses a kick of %s", (_label, id) => {
     const host = seat("host", HOST_DEVICE);
     seat("guest", GUEST_DEVICE);
     inside.receive(host, JSON.stringify({ t: "kick", id }));
@@ -184,7 +217,12 @@ describe("admin kick", () => {
 });
 
 describe("room registry", () => {
-  const rows = () => h.sqlite.prepare("SELECT code, phase, players FROM race_rooms").all() as { code: string; phase: string; players: string }[];
+  const rows = () =>
+    h.sqlite.prepare("SELECT code, phase, players FROM race_rooms").all() as {
+      code: string;
+      phase: string;
+      players: string;
+    }[];
 
   it("lists a room from its opening and drops it with its alarm", async () => {
     await fake.settle();
@@ -222,7 +260,14 @@ describe("finishes not counted", () => {
     await fake.settle();
     const flags = h.sqlite.prepare("SELECT * FROM race_flags").all() as Record<string, unknown>[];
     expect(flags).toHaveLength(1);
-    expect(flags[0]).toMatchObject({ code: "ABCDEF", round: 1, name: "host", user_id: OTHER_ID, device_hash: HOST_DEVICE, reason: "raw_wpm" });
+    expect(flags[0]).toMatchObject({
+      code: "ABCDEF",
+      round: 1,
+      name: "host",
+      user_id: OTHER_ID,
+      device_hash: HOST_DEVICE,
+      reason: "raw_wpm",
+    });
     expect(Object.keys(flags[0]!).some((column) => /ip|addr|agent/i.test(column))).toBe(false);
     expect(host.finish).toMatchObject({ place: null });
   });
@@ -244,7 +289,10 @@ describe("finishes not counted", () => {
     inside.phase = "racing";
     inside.words = ["to", "be"];
     inside.startAt = Date.now() - 10_000;
-    inside.receive(host, JSON.stringify({ t: "finish", log: { keys: ["t", "o", " ", "b", "e"], gaps: [0, 300, 250, 320, 280] } }));
+    inside.receive(
+      host,
+      JSON.stringify({ t: "finish", log: { keys: ["t", "o", " ", "b", "e"], gaps: [0, 300, 250, 320, 280] } }),
+    );
     await fake.settle();
     expect(h.sqlite.prepare("SELECT COUNT(*) AS n FROM race_flags").get()).toEqual({ n: 0 });
     expect(host.finish).toMatchObject({ place: 1 });
@@ -256,7 +304,10 @@ describe("finishes not counted", () => {
     inside.phase = "racing";
     inside.words = ["to", "be"];
     inside.startAt = Date.now() - 10_000;
-    inside.receive(host, JSON.stringify({ t: "finish", log: { keys: ["t", "x", " ", "b", "e"], gaps: [0, 300, 250, 320, 280] } }));
+    inside.receive(
+      host,
+      JSON.stringify({ t: "finish", log: { keys: ["t", "x", " ", "b", "e"], gaps: [0, 300, 250, 320, 280] } }),
+    );
     await fake.settle();
     expect((host.finish as { wpm: number }).wpm).toBeCloseTo(wpm(2, 1150));
     expect(host.finish).toMatchObject({ place: 1, accuracy: 60 });

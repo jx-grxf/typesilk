@@ -1,7 +1,14 @@
 import { verifyAccessJwt } from "./access";
-import { dailyFlagAction, kickAction, readOverview, removeBestAction, timeoutAction, type AdminAction } from "./admin-data";
+import {
+  type AdminAction,
+  dailyFlagAction,
+  kickAction,
+  readOverview,
+  removeBestAction,
+  timeoutAction,
+} from "./admin-data";
 import { currentUser, type SessionUser } from "./auth";
-import { clientKey, fail, readJson, sameId, type Env } from "./http";
+import { clientKey, type Env, fail, readJson, sameId } from "./http";
 import { readTraffic } from "./traffic";
 
 // The admin page answers exactly like a missing page unless every check passes: the owner's
@@ -124,7 +131,8 @@ export async function handleAdminApi(request: Request, env: Env, url: URL): Prom
   if (request.method !== "POST") return fail("method_not_allowed", 405);
   // checked here as well as for the whole API, so this stays safe if the API's own check ever moves
   if (request.headers.get("Origin") !== url.origin) return fail("forbidden", 403);
-  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) return fail("unsupported_media_type", 415);
+  if (!(request.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json"))
+    return fail("unsupported_media_type", 415);
   if (!(await env.RATE_LIMIT.limit({ key: `admin:${admin.id}` })).success) return fail("rate_limited", 429);
   const body = await readJson(request, 4096);
   if (!body) return fail("bad_request", 400);

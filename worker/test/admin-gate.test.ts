@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAccessKeys, teamDomain, verifyAccessJwt } from "../access";
 import { normalizedPath } from "../admin";
 import worker from "../index";
-import { accessKeys, ADMIN_ID, AUD, harness, request, signJwt, stubFetch, TEAM, type Harness } from "./harness";
+import { ADMIN_ID, AUD, accessKeys, type Harness, harness, request, signJwt, stubFetch, TEAM } from "./harness";
 
 const NOT_FOUND = "No page at this address.";
 const seconds = () => Math.floor(Date.now() / 1000);
@@ -25,7 +25,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = (path: string, init: Parameters<typeof request>[1] = {}, env = h.env) => worker.fetch(request(path, init), env);
+const open = (path: string, init: Parameters<typeof request>[1] = {}, env = h.env) =>
+  worker.fetch(request(path, init), env);
 
 async function expectNotFoundPage(response: Response): Promise<void> {
   expect(response.status).toBe(404);
@@ -111,7 +112,9 @@ describe("admin gate", () => {
 
     it("tampered with after signing", async () => {
       const [head, , signature] = jwt.split(".");
-      const body = Buffer.from(JSON.stringify({ aud: [AUD], iss: `https://${TEAM}`, exp: seconds() + 600, sub: "x" })).toString("base64url");
+      const body = Buffer.from(
+        JSON.stringify({ aud: [AUD], iss: `https://${TEAM}`, exp: seconds() + 600, sub: "x" }),
+      ).toString("base64url");
       await expectNotFoundPage(await open("/admin", { jwt: `${head}.${body}.${signature}`, token: "admin-token" }));
     });
   });
@@ -129,7 +132,10 @@ describe("admin gate", () => {
   });
 
   it("fails closed when the Access keys can't be fetched", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 502 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("down", { status: 502 })),
+    );
     await expectNotFoundPage(await open("/admin", { jwt, token: "admin-token" }));
   });
 
@@ -207,11 +213,14 @@ describe("admin paths", () => {
     expect(response.status).toBe(404);
   });
 
-  it.each(["/api/admin/overview", "/api/admin/traffic", "/api/admin/timeout", "/api/admin/nothing"])("hides %s from everyone else", async (path) => {
-    const response = await open(path, { token: "other-token" });
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "not_found" });
-  });
+  it.each(["/api/admin/overview", "/api/admin/traffic", "/api/admin/timeout", "/api/admin/nothing"])(
+    "hides %s from everyone else",
+    async (path) => {
+      const response = await open(path, { token: "other-token" });
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "not_found" });
+    },
+  );
 
   it("normalizes the tricks the gate has to catch", () => {
     expect(normalizedPath("/%61DMIN")).toBe("/admin");
@@ -220,11 +229,15 @@ describe("admin paths", () => {
   });
 
   it("routes every admin path through the worker before the static files", () => {
-    const config = JSON.parse(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "")) as {
+    const config = JSON.parse(
+      readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""),
+    ) as {
       assets: { run_worker_first: string[] };
       vars: Record<string, string>;
     };
-    expect(config.assets.run_worker_first).toEqual(expect.arrayContaining(["/api/*", "/admin", "/admin/*", "/admin.html"]));
+    expect(config.assets.run_worker_first).toEqual(
+      expect.arrayContaining(["/api/*", "/admin", "/admin/*", "/admin.html"]),
+    );
     // the admin's id is a secret, not something to read in the repository
     expect(config.vars).not.toHaveProperty("ADMIN_USER_ID");
   });
@@ -245,7 +258,13 @@ describe("verifyAccessJwt", () => {
     expect(fetches).toHaveLength(0);
   });
 
-  it.each(["", "evil.com", "a.cloudflareaccess.com.evil.com", "x/y.cloudflareaccess.com", "http://team.cloudflareaccess.com"])("refuses the team domain %j", (value) => {
+  it.each([
+    "",
+    "evil.com",
+    "a.cloudflareaccess.com.evil.com",
+    "x/y.cloudflareaccess.com",
+    "http://team.cloudflareaccess.com",
+  ])("refuses the team domain %j", (value) => {
     expect(teamDomain(value)).toBeNull();
   });
 });

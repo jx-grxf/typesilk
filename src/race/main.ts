@@ -5,7 +5,7 @@ import { awardBadges, type Badge } from "../badges";
 import { loadChromeAccount, showAccount } from "../chrome";
 import { recordRace } from "../profile";
 import { ProfileStore } from "../profile-store";
-import { RACE_CODE, raceWords, type RoomState, type ServerMessage } from "../race-protocol";
+import { RACE_CODE, type RoomState, raceWords, type ServerMessage } from "../race-protocol";
 import { loadSettings } from "../settings";
 import { RaceRunner } from "./runner";
 import { type CloseReason, RaceSocket } from "./socket";

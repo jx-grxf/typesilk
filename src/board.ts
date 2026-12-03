@@ -5,7 +5,14 @@ import { SETTINGS_KEY } from "./themes";
 import { LANGUAGES, type Language } from "./words";
 
 type Entry = { rank: number; username: string; displayName: string; wpm: number; accuracy: number };
-type Board = { daily: number; language: Language; today: number; total: number; you: { rank: number; wpm: number; accuracy: number } | null; entries: Entry[] };
+type Board = {
+  daily: number;
+  language: Language;
+  today: number;
+  total: number;
+  you: { rank: number; wpm: number; accuracy: number } | null;
+  entries: Entry[];
+};
 
 const LANGUAGE_NAMES = Object.keys(LANGUAGES) as Language[];
 
@@ -21,7 +28,8 @@ function storedLanguage(): Language {
 
 const params = new URLSearchParams(location.search);
 const requestedLanguage = params.get("lang");
-const language: Language = requestedLanguage && Object.hasOwn(LANGUAGES, requestedLanguage) ? (requestedLanguage as Language) : storedLanguage();
+const language: Language =
+  requestedLanguage && Object.hasOwn(LANGUAGES, requestedLanguage) ? (requestedLanguage as Language) : storedLanguage();
 const requestedDay = Number(params.get("day"));
 const today = dailyNumber();
 const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= today + 1 ? requestedDay : today;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shownTheme, themeLevel, themesOpenedBetween, THEMES } from "./settings";
+import { shownTheme, THEMES, themeLevel, themesOpenedBetween } from "./settings";
 
 describe("level themes", () => {
   it("keeps the first four open", () => {

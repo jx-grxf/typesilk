@@ -13,5 +13,12 @@
   opacity: 0;
   visibility: hidden;
 }
-body.show-profile #profile { opacity: 1; visibility: visible; }
-body.show-profile :is(#typing, #results, footer) { opacity: 0; visibility: hidden; pointer-events: none; }
+body.show-profile #profile {
+  opacity: 1;
+  visibility: visible;
+}
+body.show-profile :is(#typing, #results, footer) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

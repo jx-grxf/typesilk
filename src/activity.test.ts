@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, implausibleReason, MAX_RAW_WPM, plausible, recordDay, summary, yearGrid, type Days } from "./activity";
+import { type Days, dayKey, implausibleReason, MAX_RAW_WPM, plausible, recordDay, summary, yearGrid } from "./activity";
 
 describe("plausible", () => {
   it("accepts a human rhythm and rejects an even, scripted one", () => {

@@ -16,5 +16,8 @@ export async function raceDevice(request: Request): Promise<RaceDevice> {
 export const deviceCookie = (device: RaceDevice): string => cookie(DEVICE_COOKIE, device.id, DEVICE_SECONDS);
 
 export async function deviceTimedOut(db: D1Database, hash: string, now = Date.now()): Promise<boolean> {
-  return (await db.prepare("SELECT 1 FROM device_timeouts WHERE device_hash = ? AND until > ?").bind(hash, now).first()) !== null;
+  return (
+    (await db.prepare("SELECT 1 FROM device_timeouts WHERE device_hash = ? AND until > ?").bind(hash, now).first()) !==
+    null
+  );
 }

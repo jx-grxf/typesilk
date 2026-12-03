@@ -26,7 +26,11 @@ function device(runs: [string, number, number][]): Profile {
 
 describe("mergeProfiles", () => {
   it("keeps a streak that a freeze carried over a missed day", () => {
-    const laptop = device([["2026-11-02", 80, 1], ["2026-11-03", 80, 2], ["2026-11-05", 80, 4]]);
+    const laptop = device([
+      ["2026-11-02", 80, 1],
+      ["2026-11-03", 80, 2],
+      ["2026-11-05", 80, 4],
+    ]);
     const desktop = device([["2026-11-01", 80, 0]]);
     const merged = mergeProfiles([laptop, desktop]);
     expect(merged.frozen).toEqual(["2026-11-04"]);
@@ -35,7 +39,10 @@ describe("mergeProfiles", () => {
   });
 
   it("adds counters and keeps the faster best", () => {
-    const chrome = device([["2026-11-01", 93, 1], ["2026-11-01", 80, 3]]);
+    const chrome = device([
+      ["2026-11-01", 93, 1],
+      ["2026-11-01", 80, 3],
+    ]);
     const safari = device([["2026-11-01", 86, 2]]);
     const merged = mergeProfiles([chrome, safari]);
     expect(merged.tests).toBe(3);
@@ -48,7 +55,10 @@ describe("mergeProfiles", () => {
   });
 
   it("joins streaks that alternate between devices", () => {
-    const a = device([["2026-10-30", 60, 1], ["2026-11-01", 60, 3]]);
+    const a = device([
+      ["2026-10-30", 60, 1],
+      ["2026-11-01", 60, 3],
+    ]);
     const b = device([["2026-10-31", 60, 2]]);
     expect(a.streakDays).toBe(2);
     expect(mergeProfiles([a, b])).toMatchObject({ streakDays: 3, lastDay: "2026-11-01", frozen: [] });
@@ -87,8 +97,11 @@ describe("sanitizeProfile", () => {
       bests: { "time:30:english::": { wpm: 90, accuracy: 98, series: [1, "x"] }, "<script>": { wpm: 1 } },
       keys: { e: { hits: 3, misses: 1, time: 10, timed: 2 }, ab: { hits: 1 } },
       days: { "2026-11-01": { words: 10, runs: 1, ms: 5, best: 90 }, yesterday: {} },
-      badges: { seven: "2026-11-01", "__proto__": "2026-11-01" },
-      history: [{ key: "time:30:english::", wpm: 90, at: 4 }, { key: 5, wpm: 1 }],
+      badges: { seven: "2026-11-01", __proto__: "2026-11-01" },
+      history: [
+        { key: "time:30:english::", wpm: 90, at: 4 },
+        { key: 5, wpm: 1 },
+      ],
       languages: ["english", "english", 3],
       lastDay: "soon",
     });

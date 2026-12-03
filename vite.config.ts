@@ -40,7 +40,8 @@ function htmlShell(): Plugin {
         return html.replace(/<!-- shell:(\w+)(?: (\w+))? -->/g, (marker, kind: string, arg?: string) => {
           if (kind === "icons" && !arg) return ICONS;
           if (kind === "head" && !arg) return `${ICONS}\n    ${boot}`;
-          if (kind === "nav" && arg && (arg === "none" || isSiteSection(arg))) return siteNavHtml(arg === "none" ? null : arg);
+          if (kind === "nav" && arg && (arg === "none" || isSiteSection(arg)))
+            return siteNavHtml(arg === "none" ? null : arg);
           if (kind === "footer" && arg && Object.hasOwn(FOOTERS, arg)) return FOOTERS[arg]!;
           throw new Error(`${filename}: unknown marker ${marker}`);
         });
@@ -91,7 +92,22 @@ export default defineConfig({
   plugins: [htmlShell(), profilePage(), adminAssets()],
   build: {
     rollupOptions: {
-      input: { main: "index.html", design: "design.html", about: "about.html", de: "de.html", notFound: "404.html", daily: "daily.html", privacy: "privacy.html", datenschutz: "datenschutz.html", terms: "terms.html", nutzungsbedingungen: "nutzungsbedingungen.html", impressum: "impressum.html", publicProfile: "u.html", race: "race.html", admin: "src/admin.ts" },
+      input: {
+        main: "index.html",
+        design: "design.html",
+        about: "about.html",
+        de: "de.html",
+        notFound: "404.html",
+        daily: "daily.html",
+        privacy: "privacy.html",
+        datenschutz: "datenschutz.html",
+        terms: "terms.html",
+        nutzungsbedingungen: "nutzungsbedingungen.html",
+        impressum: "impressum.html",
+        publicProfile: "u.html",
+        race: "race.html",
+        admin: "src/admin.ts",
+      },
       output: {
         entryFileNames: (chunk) => (chunk.name === "admin" ? "assets/admin.js" : "assets/[name]-[hash].js"),
         assetFileNames: (asset) => adminFile(asset.names, "css") ?? "assets/[name]-[hash][extname]",

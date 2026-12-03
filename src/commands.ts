@@ -3,7 +3,7 @@ import { openDeleteAccount, openNames, openSignIn, signOutNow, togglePublicProfi
 import { dailyNumber } from "./daily";
 import type { Command } from "./palette";
 import { QUOTE_LENGTHS } from "./quotes";
-import { CARET_MOTIONS, CARETS, FONTS, GOALS, LAYOUTS, MODES, themeLevel, THEMES, type Settings } from "./settings";
+import { CARET_MOTIONS, CARETS, FONTS, GOALS, LAYOUTS, MODES, type Settings, THEMES, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { availableSizes, LANGUAGES, type Language } from "./words";
 
@@ -30,9 +30,19 @@ const SIZES: { label: string; value: Settings["textSize"] }[] = [
 export function commands(ctx: CommandContext): Command[] {
   const { settings, change } = ctx;
   const list: Command[] = [];
-  const pick = <K extends keyof Settings>(group: string, key: K, values: readonly Settings[K][], label = (v: Settings[K]) => String(v)): void => {
+  const pick = <K extends keyof Settings>(
+    group: string,
+    key: K,
+    values: readonly Settings[K][],
+    label = (v: Settings[K]) => String(v),
+  ): void => {
     for (const value of values) {
-      list.push({ group, label: label(value), current: settings[key] === value, run: () => change({ [key]: value } as Partial<Settings>) });
+      list.push({
+        group,
+        label: label(value),
+        current: settings[key] === value,
+        run: () => change({ [key]: value } as Partial<Settings>),
+      });
     }
   };
   const toggle = (group: string, key: keyof Settings): void => {
@@ -40,7 +50,12 @@ export function commands(ctx: CommandContext): Command[] {
     list.push({ group, label: on ? "turn off" : "turn on", run: () => change({ [key]: !on } as Partial<Settings>) });
   };
   list.push({ group: "test", label: "restart", run: ctx.restart });
-  list.push({ group: "test", label: `daily #${dailyNumber()}`, current: settings.mode === "daily", run: () => change({ mode: "daily" }) });
+  list.push({
+    group: "test",
+    label: `daily #${dailyNumber()}`,
+    current: settings.mode === "daily",
+    run: () => change({ mode: "daily" }),
+  });
   if (ctx.hasWeakKeys) list.push({ group: "test", label: "train weak keys", run: () => change({ mode: "train" }) });
   list.push({ group: "go to", label: "daily leaderboard", run: () => location.assign("/daily") });
   list.push({ group: "go to", label: "race a friend", run: () => location.assign("/race") });
@@ -49,8 +64,13 @@ export function commands(ctx: CommandContext): Command[] {
     list.push({ group: "account", label: "edit name", run: () => openNames() });
     const user = currentAccount()!;
     if (user.username) {
-      list.push({ group: "account", label: user.publicProfile ? "make profile private" : "make profile public", run: () => void togglePublicProfile() });
-      if (user.publicProfile) list.push({ group: "go to", label: "public profile", run: () => location.assign(`/u/${user.username}`) });
+      list.push({
+        group: "account",
+        label: user.publicProfile ? "make profile private" : "make profile public",
+        run: () => void togglePublicProfile(),
+      });
+      if (user.publicProfile)
+        list.push({ group: "go to", label: "public profile", run: () => location.assign(`/u/${user.username}`) });
     }
     list.push({ group: "account", label: "sign out", run: signOutNow });
     list.push({ group: "account", label: "delete account", run: openDeleteAccount });
@@ -64,7 +84,9 @@ export function commands(ctx: CommandContext): Command[] {
   list.push({ group: "custom text", label: "edit", run: ctx.openCustom });
   toggle("custom shuffle", "customShuffle");
   pick("language", "language", Object.keys(LANGUAGES) as Language[]);
-  pick("word list", "wordList", availableSizes(settings.language), (v) => (v === "200" ? "200 most common" : `${v} most common`));
+  pick("word list", "wordList", availableSizes(settings.language), (v) =>
+    v === "200" ? "200 most common" : `${v} most common`,
+  );
   toggle("punctuation", "punctuation");
   toggle("numbers", "numbers");
   for (const theme of THEMES) {
@@ -79,7 +101,12 @@ export function commands(ctx: CommandContext): Command[] {
   }
   pick("layout", "layout", LAYOUTS);
   pick("font", "font", FONTS);
-  pick("text size", "textSize", SIZES.map((size) => size.value), (v) => SIZES.find((size) => size.value === v)!.label);
+  pick(
+    "text size",
+    "textSize",
+    SIZES.map((size) => size.value),
+    (v) => SIZES.find((size) => size.value === v)!.label,
+  );
   pick("caret", "caret", CARETS);
   pick("caret movement", "caretMotion", CARET_MOTIONS);
   pick("daily goal", "dailyGoal", GOALS, (v) => (v === 0 ? "off" : `${v} words`));

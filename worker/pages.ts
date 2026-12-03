@@ -1,4 +1,4 @@
-import { clientKey, fail, type Env } from "./http";
+import { clientKey, type Env, fail } from "./http";
 import { deviceCookie, raceDevice } from "./timeouts";
 
 type Page = { pattern: RegExp; asset: string; withHeaders?: (request: Request, response: Response) => Promise<void> };

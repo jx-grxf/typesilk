@@ -1,5 +1,12 @@
 import type { Badge } from "../badges";
-import { maxChars, RACE_CODE, RACE_LENGTHS, type ClientMessage, type RacePlayer, type RoomState } from "../race-protocol";
+import {
+  type ClientMessage,
+  maxChars,
+  RACE_CODE,
+  RACE_LENGTHS,
+  type RacePlayer,
+  type RoomState,
+} from "../race-protocol";
 import { LANGUAGES, type Language } from "../words";
 
 // The room's DOM: the start form, the lobby, the tracks while racing, and the results. Every
@@ -7,7 +14,8 @@ import { LANGUAGES, type Language } from "../words";
 
 type Send = (message: ClientMessage) => void;
 
-const NOT_COUNTED = "A run is not counted when the server's replay doesn't finish the text, looks scripted, or is faster than the time since the start.";
+const NOT_COUNTED =
+  "A run is not counted when the server's replay doesn't finish the text, looks scripted, or is faster than the time since the start.";
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -66,7 +74,11 @@ export function startView(setStatus: (text: string) => void): HTMLElement {
 }
 
 /** Guests pick a name for the room; signed-in people race under their display name. */
-export function nameForm(stored: string, setStatus: (text: string) => void, enter: (name: string) => void): { form: HTMLFormElement; input: HTMLInputElement } {
+export function nameForm(
+  stored: string,
+  setStatus: (text: string) => void,
+  enter: (name: string) => void,
+): { form: HTMLFormElement; input: HTMLInputElement } {
   const form = el("form", "race-join");
   const input = el("input");
   input.name = "race-name";
@@ -108,7 +120,11 @@ function matchup(state: RoomState, send: Send): HTMLElement {
       return node;
     }
     node.classList.toggle("is-ready", player.ready);
-    const tags = [player.id === state.you ? "you" : "", player.id === state.host ? "host" : "", player.ready ? "ready" : "not ready"].filter(Boolean);
+    const tags = [
+      player.id === state.you ? "you" : "",
+      player.id === state.host ? "host" : "",
+      player.ready ? "ready" : "not ready",
+    ].filter(Boolean);
     const small = el("small", "", tags.join(" · "));
     const removable = removeButton(state, player, send);
     if (removable) small.append(" · ", removable);
@@ -128,13 +144,30 @@ export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
   const link = `${location.origin}/race/${state.code}`;
   const code = el("p", "race-code", state.code);
   code.setAttribute("aria-label", `Room code ${state.code.split("").join(" ")}`);
-  const copy = button("copy link", () => {
-    void navigator.clipboard?.writeText(link).then(() => { copy.textContent = "copied"; }).catch(() => { copy.textContent = link; });
-  }, "race-link");
+  const copy = button(
+    "copy link",
+    () => {
+      void navigator.clipboard
+        ?.writeText(link)
+        .then(() => {
+          copy.textContent = "copied";
+        })
+        .catch(() => {
+          copy.textContent = link;
+        });
+    },
+    "race-link",
+  );
   share.append(code, copy);
 
   const setup = el("dl", "race-setup");
-  const options = <T,>(label: string, values: readonly T[], current: T, name: (value: T) => string, pick: (value: T) => void): HTMLElement => {
+  const options = <T>(
+    label: string,
+    values: readonly T[],
+    current: T,
+    name: (value: T) => string,
+    pick: (value: T) => void,
+  ): HTMLElement => {
     const row = el("div");
     const list = el("dd", "race-options");
     for (const value of values) {
@@ -147,8 +180,16 @@ export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
     return row;
   };
   setup.append(
-    options("language", Object.keys(LANGUAGES) as Language[], state.setup.language, String, (language) => send({ t: "setup", setup: { ...state.setup, language } })),
-    options("length", RACE_LENGTHS, state.setup.words, (n) => `${n} words`, (words) => send({ t: "setup", setup: { ...state.setup, words } })),
+    options("language", Object.keys(LANGUAGES) as Language[], state.setup.language, String, (language) =>
+      send({ t: "setup", setup: { ...state.setup, language } }),
+    ),
+    options(
+      "length",
+      RACE_LENGTHS,
+      state.setup.words,
+      (n) => `${n} words`,
+      (words) => send({ t: "setup", setup: { ...state.setup, words } }),
+    ),
   );
   if (!isHost) setup.append(el("p", "race-note", "The host picks these."));
 
@@ -156,7 +197,13 @@ export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
   const go = el("div", "race-go");
   go.append(
     button(ready ? "not ready" : "ready", () => send({ t: "ready", ready: !ready }), "race-start-button"),
-    el("span", "race-note", state.players.length < 2 ? "enter toggles ready; it starts once you're both in and ready" : "enter toggles ready; it starts when you're both ready"),
+    el(
+      "span",
+      "race-note",
+      state.players.length < 2
+        ? "enter toggles ready; it starts once you're both in and ready"
+        : "enter toggles ready; it starts when you're both ready",
+    ),
   );
   return [share, matchup(state, send), setup, go];
 }
@@ -194,14 +241,23 @@ export function resultsView(state: RoomState, earned: Badge[], send: Send): HTML
   const headline = el("div", "race-headline");
   const title = !winner ? "No counted finish" : winner.id === state.you ? "You won" : `${winner.name} won`;
   headline.append(el("p", "race-winner", title));
-  if (winner && second) headline.append(el("p", "race-note", `by ${((second.finish!.ms - winner.finish!.ms) / 1000).toFixed(2)} seconds`));
+  if (winner && second)
+    headline.append(el("p", "race-note", `by ${((second.finish!.ms - winner.finish!.ms) / 1000).toFixed(2)} seconds`));
 
   const list = el("ol", "race-results");
   for (const player of ranked) {
     const row = el("li");
     row.classList.toggle("you", player.id === state.you);
     const finish = player.finish;
-    const place = finish?.place ? (finish.place === 1 ? "first" : "second") : player.left ? "left" : finish ? "not counted" : "didn't finish";
+    const place = finish?.place
+      ? finish.place === 1
+        ? "first"
+        : "second"
+      : player.left
+        ? "left"
+        : finish
+          ? "not counted"
+          : "didn't finish";
     row.append(
       el("span", "race-place", place),
       el("b", "", player.id === state.you ? `${player.name} (you)` : player.name),
@@ -215,9 +271,14 @@ export function resultsView(state: RoomState, earned: Badge[], send: Send): HTML
   if (ranked.some((p) => p.finish && !p.finish.place)) {
     parts.push(el("p", "race-note", NOT_COUNTED));
   }
-  if (earned.length > 0) parts.push(el("p", "race-badge", `New badge: ${earned.map((badge) => badge.name).join(", ")}`));
+  if (earned.length > 0)
+    parts.push(el("p", "race-badge", `New badge: ${earned.map((badge) => badge.name).join(", ")}`));
   const go = el("div", "race-go");
-  if (state.host === state.you) go.append(button("rematch", () => send({ t: "rematch" }), "race-start-button"), el("span", "race-note", "or press enter"));
+  if (state.host === state.you)
+    go.append(
+      button("rematch", () => send({ t: "rematch" }), "race-start-button"),
+      el("span", "race-note", "or press enter"),
+    );
   else go.append(el("span", "race-note", "Waiting for the host to start a rematch."));
   parts.push(go);
   return parts;

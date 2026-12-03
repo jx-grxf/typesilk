@@ -4,7 +4,7 @@ import { forgetAccessKeys } from "../access";
 import { timedOut } from "../auth";
 import { sha256 } from "../http";
 import worker from "../index";
-import { accessKeys, ORIGIN, OTHER_ID, harness, request, signJwt, stubFetch, type Harness } from "./harness";
+import { accessKeys, type Harness, harness, ORIGIN, OTHER_ID, request, signJwt, stubFetch } from "./harness";
 
 const DEVICE_ID = "d".repeat(43);
 const DEVICE_COOKIE = `__Host-typesilk_device=${DEVICE_ID}`;
@@ -27,9 +27,16 @@ afterEach(() => {
 });
 
 const call = (path: string, init: Parameters<typeof request>[1] = {}) => worker.fetch(request(path, init), h.env);
-const timeOut = (until: number | null) => h.sqlite.prepare("UPDATE users SET timeout_until = ? WHERE id = ?").run(until, OTHER_ID);
+const timeOut = (until: number | null) =>
+  h.sqlite.prepare("UPDATE users SET timeout_until = ? WHERE id = ?").run(until, OTHER_ID);
 const admin = (body: Record<string, unknown>) =>
-  call("/api/admin/timeout", { method: "POST", jwt, token: "admin-token", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  call("/api/admin/timeout", {
+    method: "POST",
+    jwt,
+    token: "admin-token",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 function join(init: { token?: string; cookie?: string } = {}) {
   const headers: Record<string, string> = { Upgrade: "websocket", Origin: ORIGIN };
@@ -110,7 +117,9 @@ describe("device timeouts", () => {
   });
 
   it("block a guest's race joins while active and lift on their own", async () => {
-    h.sqlite.prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)").run(hash, Date.now() + 60_000, Date.now());
+    h.sqlite
+      .prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)")
+      .run(hash, Date.now() + 60_000, Date.now());
     expect((await join({ cookie: DEVICE_COOKIE })).status).toBe(403);
     // a fresh browser gets a fresh id and isn't caught by it
     expect((await join()).status).toBe(200);
@@ -126,24 +135,35 @@ describe("device timeouts", () => {
   });
 
   it("also block a signed-in racer on that device", async () => {
-    h.sqlite.prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)").run(hash, Date.now() + 60_000, Date.now());
+    h.sqlite
+      .prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)")
+      .run(hash, Date.now() + 60_000, Date.now());
     expect((await join({ token: "other-token", cookie: DEVICE_COOKIE })).status).toBe(403);
   });
 
   it("block opening a race room for timed-out accounts and devices", async () => {
     const open = (init: Parameters<typeof request>[1] = {}) =>
-      call("/api/race", { method: "POST", headers: { "Content-Type": "application/json", ...init.headers }, body: "{}", token: init.token });
+      call("/api/race", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...init.headers },
+        body: "{}",
+        token: init.token,
+      });
     timeOut(Date.now() + 60_000);
     expect((await open({ token: "other-token" })).status).toBe(403);
     timeOut(null);
-    h.sqlite.prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)").run(hash, Date.now() + 60_000, Date.now());
+    h.sqlite
+      .prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)")
+      .run(hash, Date.now() + 60_000, Date.now());
     expect((await open({ headers: { Cookie: DEVICE_COOKIE } })).status).toBe(403);
     h.sqlite.prepare("DELETE FROM device_timeouts").run();
     expect((await open({ headers: { Cookie: DEVICE_COOKIE } })).status).toBe(200);
   });
 
   it("encode non-ASCII display names on the internal room header", async () => {
-    const response = await call("/api/race/ABCDEF?name=%C5%81ukasz", { headers: { Upgrade: "websocket", Origin: ORIGIN, Cookie: DEVICE_COOKIE } });
+    const response = await call("/api/race/ABCDEF?name=%C5%81ukasz", {
+      headers: { Upgrade: "websocket", Origin: ORIGIN, Cookie: DEVICE_COOKIE },
+    });
     expect(response.status).toBe(200);
     expect(decodeURIComponent(h.raceCalls[0]!.headers.get("X-Race-Name")!)).toBe("Łukasz");
   });
@@ -154,7 +174,9 @@ describe("device cookie", () => {
     const response = await call("/race/ABCDEF");
     expect(response.status).toBe(200);
     const cookie = response.headers.get("Set-Cookie")!;
-    expect(cookie).toMatch(/^__Host-typesilk_device=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+    expect(cookie).toMatch(
+      /^__Host-typesilk_device=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/,
+    );
   });
 
   it("is kept when the browser already has one", async () => {

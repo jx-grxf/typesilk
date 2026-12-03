@@ -1,5 +1,5 @@
-import { medal, type Badge } from "./badges";
-import { copyCard, saveCard, type CardData } from "./card";
+import { type Badge, medal } from "./badges";
+import { type CardData, copyCard, saveCard } from "./card";
 import { renderHeatmap } from "./heatmap";
 import { levelOf, levelProgress, type RunReward } from "./profile";
 import type { RunLog } from "./replay";
@@ -75,9 +75,17 @@ function actionButton(label: string, done: string, action: "copy" | "save"): HTM
   button.addEventListener("click", () => {
     button.blur();
     shareResult(action)
-      ?.then(() => { button.textContent = done; })
-      .catch(() => { button.textContent = "not allowed here"; })
-      .finally(() => setTimeout(() => { button.textContent = label; }, 1600));
+      ?.then(() => {
+        button.textContent = done;
+      })
+      .catch(() => {
+        button.textContent = "not allowed here";
+      })
+      .finally(() =>
+        setTimeout(() => {
+          button.textContent = label;
+        }, 1600),
+      );
   });
   return button;
 }
@@ -87,7 +95,10 @@ const WIDTH = 1200;
 const HEIGHT = 170;
 const PAD = { left: 36, right: 6, top: 10, bottom: 24 };
 
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
+function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG, tag);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
   return node;
@@ -122,7 +133,12 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
   for (let index = 0; index < series.length; index++) {
     if (index !== 0 && (index + 1) % step !== 0) continue;
     const last = index === series.length - 1;
-    const label = svg("text", { x: xAt(index), y: HEIGHT - 5, "text-anchor": index === 0 ? "start" : last ? "end" : "middle", class: "axis" });
+    const label = svg("text", {
+      x: xAt(index),
+      y: HEIGHT - 5,
+      "text-anchor": index === 0 ? "start" : last ? "end" : "middle",
+      class: "axis",
+    });
     label.textContent = labels.tick(index);
     root.append(label);
   }
@@ -185,7 +201,8 @@ function countUp(node: HTMLElement, target: number): void {
 function badgeText(data: ResultData): string {
   const { reward, failedAt, daily } = data;
   if (daily?.first) return `Daily #${daily.number} done. Same words for everyone today.`;
-  if (daily) return `Practice run. Your first try at daily #${daily.number} was ${Math.round(daily.firstWpm ?? 0)} wpm.`;
+  if (daily)
+    return `Practice run. Your first try at daily #${daily.number} was ${Math.round(daily.firstWpm ?? 0)} wpm.`;
   if (failedAt) return `Broken at word ${failedAt.word} of ${failedAt.total}.`;
   if (!data.counted) return "not counted";
   if (reward.isBest) return `New best, up ${Math.round(data.wpm - (reward.previousBest ?? 0))} wpm.`;
@@ -263,13 +280,19 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   const levelUp = data.reward.levelAfter > data.reward.levelBefore;
   const days = data.streakDays === 1 ? "1 day" : `${data.streakDays} days`;
   const opened = levelUp ? themesOpenedBetween(data.reward.levelBefore, data.reward.levelAfter) : [];
-  const levelText = !levelUp ? `Level ${level}` : opened.length > 0 ? `Level ${level}, new. The ${opened.join(" and ")} theme is yours` : `Level ${level}, new`;
+  const levelText = !levelUp
+    ? `Level ${level}`
+    : opened.length > 0
+      ? `Level ${level}, new. The ${opened.join(" and ")} theme is yours`
+      : `Level ${level}, new`;
   xp.innerHTML = `<div class="xp-row"><span>${levelText}</span><span>${days} streak${data.reward.froze ? ", a freeze covered yesterday" : ""}</span><span>+${data.reward.xpGained} xp</span></div><div class="xp-track"><div class="xp-fill"></div></div>`;
   const fill = xp.querySelector<HTMLElement>(".xp-fill")!;
   fill.style.transform = "scaleX(0)";
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    fill.style.transform = `scaleX(${levelProgress(data.xp)})`;
-  }));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      fill.style.transform = `scaleX(${levelProgress(data.xp)})`;
+    }),
+  );
 
   const again = document.createElement("div");
   again.className = "again";
@@ -293,22 +316,26 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   const parts: HTMLElement[] = [top, xp, again];
   if (data.badges.length > 0) parts.push(unlocked(data.badges));
   if (data.series.length >= 2) {
-    parts.push(buildChart(data.series, {
-      title: "Speed during this run",
-      description: "Words per minute for each second of the run",
-      tick: (i) => `${i + 1}s`,
-      point: (i) => `second ${i + 1}`,
-    }));
+    parts.push(
+      buildChart(data.series, {
+        title: "Speed during this run",
+        description: "Words per minute for each second of the run",
+        tick: (i) => `${i + 1}s`,
+        point: (i) => `second ${i + 1}`,
+      }),
+    );
   }
   if (data.replay && data.replay.log.keys.length > 0) parts.push(buildReplay(data.replay.words, data.replay.log));
   parts.push(coach, renderHeatmap(data.keys, data.language));
   if (data.progress.length >= 3) {
-    parts.push(buildChart(data.progress, {
-      title: "Your progress in this setup",
-      description: "Words per minute of each past run in this setup",
-      tick: (i) => `#${i + 1}`,
-      point: (i) => `run ${i + 1}`,
-    }));
+    parts.push(
+      buildChart(data.progress, {
+        title: "Your progress in this setup",
+        description: "Words per minute of each past run in this setup",
+        tick: (i) => `#${i + 1}`,
+        point: (i) => `run ${i + 1}`,
+      }),
+    );
   }
   parts.forEach((part, i) => {
     part.classList.add("rise");

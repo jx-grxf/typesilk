@@ -111,8 +111,12 @@
   --word-gap: 0.6em;
 }
 
-:root[data-size="s"] { --scale: 0.78; }
-:root[data-size="l"] { --scale: 1.24; }
+:root[data-size="s"] {
+  --scale: 0.78;
+}
+:root[data-size="l"] {
+  --scale: 1.24;
+}
 
 :root[data-layout="tape"] {
   --fs: calc(clamp(3.4rem, 6.6vw, 7.4rem) * var(--scale) * var(--face-scale));

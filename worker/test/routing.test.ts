@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../index";
-import { harness, ORIGIN, request, type Harness } from "./harness";
+import { type Harness, harness, ORIGIN, request } from "./harness";
 
 let h: Harness;
 
@@ -8,9 +8,11 @@ beforeEach(async () => {
   h = await harness();
 });
 
-const open = (path: string, init: Parameters<typeof request>[1] = {}, env = h.env) => worker.fetch(request(path, init), env);
+const open = (path: string, init: Parameters<typeof request>[1] = {}, env = h.env) =>
+  worker.fetch(request(path, init), env);
 const errorOf = async (response: Response) => ((await response.json()) as { error: string }).error;
-const assetPaths = () => h.assets.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : String(input)).pathname);
+const assetPaths = () =>
+  h.assets.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : String(input)).pathname);
 
 describe("routing", () => {
   it.each([
@@ -26,14 +28,20 @@ describe("routing", () => {
     expect(await errorOf(response)).toBe("method_not_allowed");
   });
 
-  it.each(["/api/nothing", "/api/me/", "/api/%6De", "/api/daily/1234567/english", "/api/daily/1/English", "/api/daily/1/klingon", "/api/u/a%62c", "/api/race/abc/def"])(
-    "answers GET %s with a JSON 404",
-    async (path) => {
-      const response = await open(path);
-      expect(response.status).toBe(404);
-      expect(await errorOf(response)).toBe("not_found");
-    },
-  );
+  it.each([
+    "/api/nothing",
+    "/api/me/",
+    "/api/%6De",
+    "/api/daily/1234567/english",
+    "/api/daily/1/English",
+    "/api/daily/1/klingon",
+    "/api/u/a%62c",
+    "/api/race/abc/def",
+  ])("answers GET %s with a JSON 404", async (path) => {
+    const response = await open(path);
+    expect(response.status).toBe(404);
+    expect(await errorOf(response)).toBe("not_found");
+  });
 
   it("answers a POST to a read-only route with a 404, as before", async () => {
     expect((await open("/api/auth/github", { method: "POST" })).status).toBe(404);
@@ -59,8 +67,16 @@ describe("routing", () => {
 
   it("limits a signed-in account's writes by its id as well", async () => {
     const keys: string[] = [];
-    const env = { ...h.env, RATE_LIMIT: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: !key.startsWith("user:") }) } };
-    const response = await open("/api/me/public", { method: "POST", token: "other-token", body: JSON.stringify({ public: true }) }, env);
+    const limit = async ({ key }: { key: string }) => {
+      keys.push(key);
+      return { success: !key.startsWith("user:") };
+    };
+    const env = { ...h.env, RATE_LIMIT: { limit } };
+    const response = await open(
+      "/api/me/public",
+      { method: "POST", token: "other-token", body: JSON.stringify({ public: true }) },
+      env,
+    );
     expect(response.status).toBe(429);
     expect(keys.some((key) => key.startsWith("user:"))).toBe(true);
   });
@@ -82,10 +98,16 @@ describe("routing", () => {
     const post = (path: string, body: string) => open(path, { method: "POST", token: "other-token", body });
     expect(await errorOf(await post("/api/me", "not json"))).toBe("bad_request");
     expect(await errorOf(await post("/api/me", JSON.stringify({ displayName: "" })))).toBe("bad_display_name");
-    expect(await errorOf(await post("/api/me", JSON.stringify({ displayName: "Someone", username: "other" })))).toBe("username_locked");
+    expect(await errorOf(await post("/api/me", JSON.stringify({ displayName: "Someone", username: "other" })))).toBe(
+      "username_locked",
+    );
     expect(await errorOf(await post("/api/me/public", JSON.stringify({ public: "yes" })))).toBe("bad_request");
-    expect(await errorOf(await post("/api/daily/ticket", JSON.stringify({ language: "klingon", daily: 1 })))).toBe("bad_request");
-    expect(await errorOf(await post("/api/daily/runs", JSON.stringify({ ticket: "forged", keys: "x" })))).toBe("bad_ticket");
+    expect(await errorOf(await post("/api/daily/ticket", JSON.stringify({ language: "klingon", daily: 1 })))).toBe(
+      "bad_request",
+    );
+    expect(await errorOf(await post("/api/daily/runs", JSON.stringify({ ticket: "forged", keys: "x" })))).toBe(
+      "bad_ticket",
+    );
   });
 
   it("leaves addresses next to the special prefixes to the static files", async () => {
@@ -105,8 +127,18 @@ describe("routing", () => {
   });
 
   it("answers a thrown error with a JSON 500", async () => {
-    const env = { ...h.env, DB: { prepare: () => { throw new Error("down"); } } as unknown as D1Database };
-    const response = await worker.fetch(new Request(`${ORIGIN}/api/me`, { headers: { Cookie: "__Host-typesilk_session=other-token" } }), env);
+    const env = {
+      ...h.env,
+      DB: {
+        prepare: () => {
+          throw new Error("down");
+        },
+      } as unknown as D1Database,
+    };
+    const response = await worker.fetch(
+      new Request(`${ORIGIN}/api/me`, { headers: { Cookie: "__Host-typesilk_session=other-token" } }),
+      env,
+    );
     expect(response.status).toBe(500);
     expect(await errorOf(response)).toBe("server_error");
   });

@@ -12,10 +12,10 @@ import { BADGES, medal } from "./badges";
 import { renderCard } from "./card";
 import { renderHeatmap } from "./heatmap";
 import { renderActivity } from "./profile-view";
-import { DEFAULTS, THEMES, type Settings } from "./settings";
-import { applySpringTokens, Spring, SPRINGS } from "./spring";
+import { DEFAULTS, type Settings, THEMES } from "./settings";
+import { applySpringTokens, SPRINGS, Spring } from "./spring";
 import type { KeyStats } from "./training";
-import { buildPanel, segment, toggleWord, type Segment } from "./ui";
+import { buildPanel, type Segment, segment, toggleWord } from "./ui";
 
 const root = document.documentElement;
 applySpringTokens(root);
@@ -38,7 +38,10 @@ function luminance(color: string): number {
   const probe = el("i");
   probe.style.color = color;
   document.body.append(probe);
-  const [r, g, b] = getComputedStyle(probe).color.match(/[\d.]+/g)!.map(Number).map((c) => c / 255) as [number, number, number];
+  const [r, g, b] = getComputedStyle(probe)
+    .color.match(/[\d.]+/g)!
+    .map(Number)
+    .map((c) => c / 255) as [number, number, number];
   probe.remove();
   const f = (c: number): number => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
@@ -66,7 +69,14 @@ function colours(): HTMLElement {
       const card = el("div", "ds-swatch");
       const chip = el("span", "ds-chip");
       chip.style.background = `var(${token})`;
-      card.append(chip, el("div", "", `<b>${token}</b><span>${value}${token === "--bg" ? "" : ` · ${ratio.toFixed(1)}:1`}</span><small>${use}</small>`));
+      card.append(
+        chip,
+        el(
+          "div",
+          "",
+          `<b>${token}</b><span>${value}${token === "--bg" ? "" : ` · ${ratio.toFixed(1)}:1`}</span><small>${use}</small>`,
+        ),
+      );
       grid.append(card);
     }
   };
@@ -100,9 +110,14 @@ function typing(): HTMLElement {
     word("over", []),
     word("the", []),
   ].join("");
-  const legend = el("p", "ds-note", "typed · wrong letter · missed letters with the word underlined · an extra letter · the active word · untyped");
+  const legend = el(
+    "p",
+    "ds-note",
+    "typed · wrong letter · missed letters with the word underlined · an extra letter · the active word · untyped",
+  );
   const carets = el("div", "ds-carets");
-  for (const shape of ["line", "block", "underline"]) carets.append(el("span", `ds-caret ${shape}`, `<i></i><span>a</span><small>${shape}</small>`));
+  for (const shape of ["line", "block", "underline"])
+    carets.append(el("span", `ds-caret ${shape}`, `<i></i><span>a</span><small>${shape}</small>`));
   const wrap = el("div");
   wrap.append(line, legend, carets);
   return wrap;
@@ -131,7 +146,11 @@ function motion(): HTMLElement {
   const play = el("button", "share", "play");
   play.type = "button";
   play.addEventListener("click", () => wrap.classList.toggle("moved"));
-  const durations = el("p", "ds-note", "Fades: <b>--fast</b> 160 ms for colour and hover, <b>--fade</b> 280 ms for overlays, <b>--theme</b> 500 ms for a theme change. Nothing loops while you type, and reduced motion turns movement off.");
+  const durations = el(
+    "p",
+    "ds-note",
+    "Fades: <b>--fast</b> 160 ms for colour and hover, <b>--fade</b> 280 ms for overlays, <b>--theme</b> 500 ms for a theme change. Nothing loops while you type, and reduced motion turns movement off.",
+  );
   const outer = el("div");
   outer.append(wrap, play, durations);
   return outer;
@@ -162,15 +181,29 @@ function sampleDays(): Days {
 
 function components(): HTMLElement {
   const wrap = el("div", "ds-components");
-  const seg = segment(["time", "words", "quote", "zen"].map((v) => ({ label: v, value: v })), "time", () => {});
+  const seg = segment(
+    ["time", "words", "quote", "zen"].map((v) => ({ label: v, value: v })),
+    "time",
+    () => {},
+  );
   segments.push(seg);
   const segRow = el("div", "ds-row");
-  segRow.append(seg.root, toggleWord("punctuation", true, () => {}), toggleWord("numbers", false, () => {}));
+  segRow.append(
+    seg.root,
+    toggleWord("punctuation", true, () => {}),
+    toggleWord("numbers", false, () => {}),
+  );
 
-  const stats = el("div", "stats ds-stats", ["accuracy|98%", "raw|112", "consistency|91%"].map((s) => {
-    const [label, value] = s.split("|");
-    return `<div class="stat"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`;
-  }).join(""));
+  const stats = el(
+    "div",
+    "stats ds-stats",
+    ["accuracy|98%", "raw|112", "consistency|91%"]
+      .map((s) => {
+        const [label, value] = s.split("|");
+        return `<div class="stat"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`;
+      })
+      .join(""),
+  );
 
   const hints = el("p", "hint", "<kbd>tab</kbd> restart &nbsp; <kbd>esc</kbd> settings &nbsp; <kbd>⌘k</kbd> commands");
 
@@ -182,28 +215,55 @@ function components(): HTMLElement {
 
   const panel = el("div", "ds-panel");
   const settings: Settings = { ...DEFAULTS };
-  segments.push(...buildPanel(panel, settings, () => {}, { prompt: () => "really?", run: async () => true }, () => 12));
+  segments.push(
+    ...buildPanel(
+      panel,
+      settings,
+      () => {},
+      { prompt: () => "really?", run: async () => true },
+      () => 12,
+    ),
+  );
 
   const card = el("img", "ds-card");
   card.alt = "Result card in the current theme";
   const paintCard = (): void => {
-    void renderCard({ wpm: 112, accuracy: 98, raw: 116, consistency: 91, seconds: 30, series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112], setup: "time 30 · english", date: new Date() })
-      .then((blob) => { card.src = URL.createObjectURL(blob); });
+    void renderCard({
+      wpm: 112,
+      accuracy: 98,
+      raw: 116,
+      consistency: 91,
+      seconds: 30,
+      series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112],
+      setup: "time 30 · english",
+      date: new Date(),
+    }).then((blob) => {
+      card.src = URL.createObjectURL(blob);
+    });
   };
   paintCard();
   root.addEventListener("ds-theme", paintCard);
 
   const label = (text: string): HTMLElement => el("h3", "ds-component", text);
   wrap.append(
-    label("Segments and toggle words"), segRow,
-    label("Key hints"), hints,
-    label("Stat rows"), stats,
-    label("Command palette rows"), palette,
-    label("Settings rows"), panel,
-    label("Badges"), medals(),
-    label("Key heatmap"), renderHeatmap(sampleKeys(), "english"),
-    label("Activity"), renderActivity(sampleDays()),
-    label("Result card"), card,
+    label("Segments and toggle words"),
+    segRow,
+    label("Key hints"),
+    hints,
+    label("Stat rows"),
+    stats,
+    label("Command palette rows"),
+    palette,
+    label("Settings rows"),
+    panel,
+    label("Badges"),
+    medals(),
+    label("Key heatmap"),
+    renderHeatmap(sampleKeys(), "english"),
+    label("Activity"),
+    renderActivity(sampleDays()),
+    label("Result card"),
+    card,
   );
   return wrap;
 }
@@ -225,15 +285,26 @@ function header(): HTMLElement {
   head.append(el("a", "logo", "typesilk"), el("h1", "", "Design"));
   (head.firstElementChild as HTMLAnchorElement).href = "/";
   const controls = el("div", "ds-controls");
-  const theme = segment(THEMES.map((value) => ({ label: value, value })), "noir", (value) => {
-    root.dataset.theme = value;
-    root.dispatchEvent(new Event("ds-theme"));
-  });
-  const font = segment([{ label: "serif", value: "serif" }, { label: "mono", value: "mono" }], "serif", (value) => {
-    root.dataset.font = value;
-    requestAnimationFrame(() => segments.forEach((s) => s.sync()));
-    root.dispatchEvent(new Event("ds-theme"));
-  });
+  const theme = segment(
+    THEMES.map((value) => ({ label: value, value })),
+    "noir",
+    (value) => {
+      root.dataset.theme = value;
+      root.dispatchEvent(new Event("ds-theme"));
+    },
+  );
+  const font = segment(
+    [
+      { label: "serif", value: "serif" },
+      { label: "mono", value: "mono" },
+    ],
+    "serif",
+    (value) => {
+      root.dataset.font = value;
+      requestAnimationFrame(() => segments.forEach((s) => s.sync()));
+      root.dispatchEvent(new Event("ds-theme"));
+    },
+  );
   segments.push(theme, font);
   controls.append(theme.root, font.root);
   head.append(controls);
@@ -247,14 +318,28 @@ principles.innerHTML = [
   "<b>Hairlines between things.</b> Rows and sections are split by 1 px rules. Only overlays (palette, editor) get a surface of their own.",
   "<b>Everything that moves, moves on a spring.</b> Positions retarget one spring instead of restarting an animation; colours fade fast.",
   "<b>Numbers are measured.</b> Every figure on screen comes from your keystrokes; there are no estimates and no decoration that pretends to be data.",
-].map((item) => `<li>${item}</li>`).join("");
+]
+  .map((item) => `<li>${item}</li>`)
+  .join("");
 
 const main = el("main", "ds");
 main.append(
   header(),
-  section("Principles", "The material is a printed page: ink on paper, set large, with one colour for what matters.", principles),
-  section("Colour", "Six roles per theme, defined in src/styles/tokens.css. Ratios are against --bg; text below 24 px uses --muted or --ink.", colours()),
-  section("Type", "Newsreader for everything by default, JetBrains Mono as the alternative. Italic marks labels and asides.", type()),
+  section(
+    "Principles",
+    "The material is a printed page: ink on paper, set large, with one colour for what matters.",
+    principles,
+  ),
+  section(
+    "Colour",
+    "Six roles per theme, defined in src/styles/tokens.css. Ratios are against --bg; text below 24 px uses --muted or --ink.",
+    colours(),
+  ),
+  section(
+    "Type",
+    "Newsreader for everything by default, JetBrains Mono as the alternative. Italic marks labels and asides.",
+    type(),
+  ),
   section("Typing states", "The letters you type and the caret, as they look during a run.", typing()),
   section("Motion", "Two springs, computed in src/spring.ts and handed to CSS as linear() curves.", motion()),
   section("Components", "Rendered by the same code the app uses.", components()),

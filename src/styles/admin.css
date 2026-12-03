@@ -2,18 +2,48 @@
 
 /* the admin page is for reading many rows at once: the page's type and hairlines, set small and dense */
 
-.page-body.admin { max-width: 1440px; padding-top: var(--space-3); }
-.admin h1 { font-size: var(--text-title); font-style: italic; font-weight: 400; color: var(--muted); }
-.admin .board-status { font-size: var(--text-label); font-style: italic; }
-.admin-section { margin-top: var(--space-4); padding-top: var(--space-2); border-top: 1px solid var(--ink); }
-.admin-section h2 { margin-bottom: var(--space-1); }
-.admin-section h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--text-body); }
+.page-body.admin {
+  max-width: 1440px;
+  padding-top: var(--space-3);
+}
+.admin h1 {
+  font-size: var(--text-title);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--muted);
+}
+.admin .board-status {
+  font-size: var(--text-label);
+  font-style: italic;
+}
+.admin-section {
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--ink);
+}
+.admin-section h2 {
+  margin-bottom: var(--space-1);
+}
+.admin-section h3 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-body);
+}
 
-#admin-nav { flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--text-label); }
-#admin-nav a { text-decoration: none; }
-#admin-nav a:hover { color: var(--ink); }
+#admin-nav {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-label);
+}
+#admin-nav a {
+  text-decoration: none;
+}
+#admin-nav a:hover {
+  color: var(--ink);
+}
 
-.admin-wrap { overflow-x: auto; }
+.admin-wrap {
+  overflow-x: auto;
+}
 .admin-table {
   width: 100%;
   border-collapse: collapse;
@@ -30,16 +60,42 @@
   text-align: left;
   white-space: nowrap;
 }
-.admin-table td { padding: 6px 12px 6px 0; border-bottom: var(--hairline); vertical-align: baseline; overflow-wrap: anywhere; }
-.admin-table .num { text-align: right; }
-.admin-table tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.admin-table td {
+  padding: 6px 12px 6px 0;
+  border-bottom: var(--hairline);
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+.admin-table .num {
+  text-align: right;
+}
+.admin-table tbody tr:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
 
-.admin-flag { color: var(--accent); }
-.admin-muted, .admin-empty, .admin-note { color: var(--muted); }
-.admin-empty, .admin-note { font-size: var(--text-label); font-style: italic; }
-.admin-note { margin-bottom: var(--space-1); }
+.admin-flag {
+  color: var(--accent);
+}
+.admin-muted,
+.admin-empty,
+.admin-note {
+  color: var(--muted);
+}
+.admin-empty,
+.admin-note {
+  font-size: var(--text-label);
+  font-style: italic;
+}
+.admin-note {
+  margin-bottom: var(--space-1);
+}
 
-.admin-actions { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; white-space: nowrap; }
+.admin-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  white-space: nowrap;
+}
 .admin-action {
   padding: 0;
   border: 0;
@@ -53,10 +109,28 @@
   text-underline-offset: 3px;
   transition: color var(--fast) ease;
 }
-.admin-action:hover { color: var(--ink); }
-.admin-action:disabled { color: var(--dim); cursor: default; }
+.admin-action:hover {
+  color: var(--ink);
+}
+.admin-action:disabled {
+  color: var(--dim);
+  cursor: default;
+}
 
-.admin-bests, .admin-list { display: flex; flex-direction: column; gap: 2px; }
-.admin-best { display: flex; gap: 10px; align-items: baseline; }
+.admin-bests,
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.admin-best {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
 
-@media (prefers-reduced-motion: reduce) { .admin-action { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .admin-action {
+    transition: none;
+  }
+}

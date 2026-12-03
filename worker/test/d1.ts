@@ -6,7 +6,11 @@ import { DatabaseSync } from "node:sqlite";
 type Value = string | number | null;
 
 class Statement {
-  constructor(private db: DatabaseSync, private sql: string, private params: Value[] = []) {}
+  constructor(
+    private db: DatabaseSync,
+    private sql: string,
+    private params: Value[] = [],
+  ) {}
 
   bind(...params: Value[]): Statement {
     return new Statement(this.db, this.sql, params);
@@ -40,7 +44,9 @@ class Statement {
 export function testDatabase(): { db: D1Database; sqlite: DatabaseSync } {
   const sqlite = new DatabaseSync(":memory:");
   const dir = new URL("../../migrations/", import.meta.url);
-  for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
+  for (const file of readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()) {
     sqlite.exec(readFileSync(new URL(file, dir), "utf8"));
   }
   const db = {

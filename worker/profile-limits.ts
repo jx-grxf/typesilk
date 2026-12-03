@@ -26,6 +26,9 @@ export function withinLimits(profile: Profile, removed: RemovedBest[] = []): Pro
 }
 
 export async function removedBests(db: D1Database, userId: string): Promise<RemovedBest[]> {
-  const { results } = await db.prepare("SELECT record_key, wpm FROM removed_bests WHERE user_id = ?").bind(userId).all<RemovedBest>();
+  const { results } = await db
+    .prepare("SELECT record_key, wpm FROM removed_bests WHERE user_id = ?")
+    .bind(userId)
+    .all<RemovedBest>();
   return results;
 }

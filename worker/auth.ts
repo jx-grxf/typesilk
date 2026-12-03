@@ -1,4 +1,4 @@
-import { cookie, randomToken, readCookie, sha256, type Env } from "./http";
+import { cookie, type Env, randomToken, readCookie, sha256 } from "./http";
 import { validDisplayName } from "./names";
 
 export type Provider = "github" | "google";
@@ -11,7 +11,10 @@ const OAUTH_SECONDS = 600;
 
 async function pkceChallenge(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 export function enabledProviders(env: Env): Provider[] {
@@ -23,17 +26,23 @@ export function enabledProviders(env: Env): Provider[] {
 }
 
 /** The signed-in account, timed out or not. Only race joins need to tell the two apart. */
-export async function sessionAccount(request: Request, env: Env): Promise<(SessionUser & { timeout_until: number | null }) | null> {
+export async function sessionAccount(
+  request: Request,
+  env: Env,
+): Promise<(SessionUser & { timeout_until: number | null }) | null> {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
     `SELECT users.id, users.username, users.display_name, users.public_profile, users.timeout_until
      FROM sessions JOIN users ON users.id = sessions.user_id
      WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.banned_at IS NULL`,
-  ).bind(await sha256(token), Date.now()).first();
+  )
+    .bind(await sha256(token), Date.now())
+    .first();
 }
 
-export const timedOut = (until: number | null | undefined, now = Date.now()): boolean => typeof until === "number" && until > now;
+export const timedOut = (until: number | null | undefined, now = Date.now()): boolean =>
+  typeof until === "number" && until > now;
 
 /** A timed-out account reads as signed out until the timeout ends, then the same session works again. */
 export async function currentUser(request: Request, env: Env): Promise<SessionUser | null> {
@@ -46,9 +55,10 @@ export async function currentUser(request: Request, env: Env): Promise<SessionUs
 function startLogin(provider: Provider, request: Request, env: Env, verifier: string, challenge: string): Response {
   const state = randomToken();
   const redirectUri = `${new URL(request.url).origin}/api/auth/${provider}/callback`;
-  const target = provider === "github"
-    ? new URL("https://github.com/login/oauth/authorize")
-    : new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  const target =
+    provider === "github"
+      ? new URL("https://github.com/login/oauth/authorize")
+      : new URL("https://accounts.google.com/o/oauth2/v2/auth");
   const params = target.searchParams;
   params.set("client_id", provider === "github" ? env.GITHUB_CLIENT_ID! : env.GOOGLE_CLIENT_ID!);
   params.set("redirect_uri", redirectUri);
@@ -72,7 +82,13 @@ function startLogin(provider: Provider, request: Request, env: Env, verifier: st
   });
 }
 
-async function fetchIdentity(provider: Provider, code: string, verifier: string, redirectUri: string, env: Env): Promise<{ id: string; login: string | null; name: string | null } | null> {
+async function fetchIdentity(
+  provider: Provider,
+  code: string,
+  verifier: string,
+  redirectUri: string,
+  env: Env,
+): Promise<{ id: string; login: string | null; name: string | null } | null> {
   const body = new URLSearchParams({ code, redirect_uri: redirectUri, code_verifier: verifier });
   if (provider === "github") {
     body.set("client_id", env.GITHUB_CLIENT_ID!);
@@ -85,7 +101,11 @@ async function fetchIdentity(provider: Provider, code: string, verifier: string,
     const token = (await tokenResponse.json()) as { access_token?: string };
     if (!token.access_token) return null;
     const userResponse = await fetch("https://api.github.com/user", {
-      headers: { Authorization: `Bearer ${token.access_token}`, "User-Agent": "typesilk", Accept: "application/vnd.github+json" },
+      headers: {
+        Authorization: `Bearer ${token.access_token}`,
+        "User-Agent": "typesilk",
+        Accept: "application/vnd.github+json",
+      },
     });
     if (!userResponse.ok) return null;
     const user = (await userResponse.json()) as { id: number; login: string; name: string | null };
@@ -129,11 +149,13 @@ async function finishLogin(provider: Provider, request: Request, env: Env): Prom
   if (!identity) return home("?signin=failed");
 
   const known = await env.DB.prepare("SELECT user_id FROM identities WHERE provider = ? AND provider_id = ?")
-    .bind(provider, identity.id).first<{ user_id: string }>();
+    .bind(provider, identity.id)
+    .first<{ user_id: string }>();
   let userId = known?.user_id;
   const now = Date.now();
   if (userId) {
-    const state = await env.DB.prepare("SELECT banned_at, timeout_until FROM users WHERE id = ?").bind(userId)
+    const state = await env.DB.prepare("SELECT banned_at, timeout_until FROM users WHERE id = ?")
+      .bind(userId)
       .first<{ banned_at: number | null; timeout_until: number | null }>();
     if (state?.banned_at) return home("?signin=blocked");
     if (timedOut(state?.timeout_until, now)) return home("?signin=timeout");
@@ -141,19 +163,29 @@ async function finishLogin(provider: Provider, request: Request, env: Env): Prom
     userId = crypto.randomUUID();
     const displayName = validDisplayName(identity.name ?? identity.login);
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, ?)")
-        .bind(userId, displayName, now),
-      env.DB.prepare("INSERT INTO identities (provider, provider_id, user_id) VALUES (?, ?, ?)")
-        .bind(provider, identity.id, userId),
+      env.DB.prepare("INSERT INTO users (id, display_name, created_at) VALUES (?, ?, ?)").bind(
+        userId,
+        displayName,
+        now,
+      ),
+      env.DB.prepare("INSERT INTO identities (provider, provider_id, user_id) VALUES (?, ?, ?)").bind(
+        provider,
+        identity.id,
+        userId,
+      ),
     ]);
   }
   const token = randomToken();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at < ?").bind(userId, now),
-    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-      .bind(await sha256(token), userId, now + SESSION_SECONDS * 1000),
+    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(
+      await sha256(token),
+      userId,
+      now + SESSION_SECONDS * 1000,
+    ),
   ]);
-  const suggestion = !known && identity.login ? `?signin=new&name=${encodeURIComponent(identity.login)}` : !known ? "?signin=new" : "";
+  const suggestion =
+    !known && identity.login ? `?signin=new&name=${encodeURIComponent(identity.login)}` : !known ? "?signin=new" : "";
   return home(suggestion, [cookie(SESSION_COOKIE, token, SESSION_SECONDS)]);
 }
 
@@ -166,7 +198,12 @@ export function sessionToken(request: Request): string | null {
 }
 
 /** GET /api/auth/:provider starts a sign-in, GET /api/auth/:provider/callback ends it. */
-export async function handleAuth(request: Request, env: Env, provider: Provider, callback: boolean): Promise<Response | null> {
+export async function handleAuth(
+  request: Request,
+  env: Env,
+  provider: Provider,
+  callback: boolean,
+): Promise<Response | null> {
   if (!enabledProviders(env).includes(provider)) return null;
   if (callback) return finishLogin(provider, request, env);
   const verifier = randomToken();

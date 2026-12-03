@@ -1,8 +1,14 @@
 /* The app page: reset, body grid and shared bits. */
 
-* { box-sizing: border-box; margin: 0; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
 
-html, body { height: 100%; }
+html,
+body {
+  height: 100%;
+}
 
 body {
   display: grid;
@@ -15,17 +21,38 @@ body {
   font-variant-numeric: lining-nums;
   overflow: hidden;
   opacity: 0;
-  transition: background-color var(--theme) ease, color var(--theme) ease, opacity 400ms ease;
+  transition:
+    background-color var(--theme) ease,
+    color var(--theme) ease,
+    opacity 400ms ease;
   -webkit-font-smoothing: antialiased;
 }
 
-body.ready { opacity: 1; }
-body.focus:not(.pointer-awake) { cursor: none; }
+body.ready {
+  opacity: 1;
+}
+body.focus:not(.pointer-awake) {
+  cursor: none;
+}
 
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
 
-kbd { font: inherit; font-style: italic; color: var(--ink); }
+kbd {
+  font: inherit;
+  font-style: italic;
+  color: var(--ink);
+}
 
 .visually-hidden {
   position: absolute;

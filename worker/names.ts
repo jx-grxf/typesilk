@@ -1,11 +1,34 @@
 import german from "naughty-words/de.json";
-import french from "naughty-words/fr.json";
 import spanish from "naughty-words/es.json";
+import french from "naughty-words/fr.json";
 import { englishDataset, englishRecommendedTransformers, RegExpMatcher } from "obscenity";
 
 const RESERVED = new Set([
-  "about", "admin", "administrator", "anonymous", "api", "daily", "datenschutz", "de", "design", "help", "me", "mod",
-  "impressum", "moderator", "null", "nutzungsbedingungen", "official", "privacy", "root", "staff", "support", "system", "terms", "typesilk", "undefined",
+  "about",
+  "admin",
+  "administrator",
+  "anonymous",
+  "api",
+  "daily",
+  "datenschutz",
+  "de",
+  "design",
+  "help",
+  "me",
+  "mod",
+  "impressum",
+  "moderator",
+  "null",
+  "nutzungsbedingungen",
+  "official",
+  "privacy",
+  "root",
+  "staff",
+  "support",
+  "system",
+  "terms",
+  "typesilk",
+  "undefined",
 ]);
 
 // neither list covers the names of Nazi leaders, which would otherwise pass as ordinary surnames

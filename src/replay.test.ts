@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TypingEngine, wpm } from "./engine";
-import { BACKSPACE, CLEAR_WORD, replay, RunRecorder } from "./replay";
+import { BACKSPACE, CLEAR_WORD, RunRecorder, replay } from "./replay";
 
 const words = ["the", "quick", "fox"];
 

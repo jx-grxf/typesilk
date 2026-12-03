@@ -130,8 +130,10 @@ export class Palette {
   private onKey(event: KeyboardEvent): void {
     // keys typed here belong to the search field, not to the test underneath
     event.stopPropagation();
-    const down = event.key === "ArrowDown" || (event.ctrlKey && event.key === "n") || (event.key === "Tab" && !event.shiftKey);
-    const up = event.key === "ArrowUp" || (event.ctrlKey && event.key === "p") || (event.key === "Tab" && event.shiftKey);
+    const down =
+      event.key === "ArrowDown" || (event.ctrlKey && event.key === "n") || (event.key === "Tab" && !event.shiftKey);
+    const up =
+      event.key === "ArrowUp" || (event.ctrlKey && event.key === "p") || (event.key === "Tab" && event.shiftKey);
     if (down || up) {
       event.preventDefault();
       const count = this.rows.length;

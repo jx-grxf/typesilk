@@ -1,9 +1,9 @@
 import { plausible } from "../src/activity";
 import { dailyNumber, dailyWords } from "../src/daily";
 import { replay } from "../src/replay";
-import { registerWords, type Language } from "../src/words";
+import { type Language, registerWords } from "../src/words";
 import { currentUser, type SessionUser } from "./auth";
-import { fail, json, sha256, type Env } from "./http";
+import { type Env, fail, json, sha256 } from "./http";
 import { check, dailyLog, languageSchema, parseBody, runBody, ticketBody } from "./schemas";
 import { signTicket, verifyTicket } from "./ticket";
 
@@ -43,16 +43,26 @@ export async function issueTicket(request: Request, env: Env, user: SessionUser)
   const body = parsed.data;
   const now = Date.now();
   if (!isCurrentDaily(body.daily, now)) return fail("bad_request", 400);
-  const ticket = await signTicket({ user: user.id, daily: body.daily, language: body.language, issuedAt: now }, env.TICKET_SECRET!);
+  const ticket = await signTicket(
+    { user: user.id, daily: body.daily, language: body.language, issuedAt: now },
+    env.TICKET_SECRET!,
+  );
   return json({ ticket });
 }
 
-async function boardPosition(env: Env, daily: number, language: string, wpm: number): Promise<{ rank: number; total: number }> {
+async function boardPosition(
+  env: Env,
+  daily: number,
+  language: string,
+  wpm: number,
+): Promise<{ rank: number; total: number }> {
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS total, COALESCE(SUM(wpm > ?), 0) AS ahead
      FROM daily_runs JOIN users ON users.id = daily_runs.user_id
      WHERE daily = ? AND language = ? AND flagged = 0 AND users.banned_at IS NULL`,
-  ).bind(wpm, daily, language).first<{ total: number; ahead: number }>();
+  )
+    .bind(wpm, daily, language)
+    .first<{ total: number; ahead: number }>();
   return { rank: (row?.ahead ?? 0) + 1, total: row?.total ?? 0 };
 }
 
@@ -76,19 +86,39 @@ export async function submitRun(request: Request, env: Env, user: SessionUser): 
 
   // gaps are rounded so a copied run with a little noise added still matches. The keys alone
   // wouldn't do: every perfect run of the same daily has the same ones.
-  const logHash = await sha256(JSON.stringify({ keys: log.keys, gaps: log.gaps.map((gap) => Math.round(gap / DUPLICATE_GAP_MS)) }));
-  const duplicate = await env.DB.prepare("SELECT 1 FROM daily_runs WHERE daily = ? AND language = ? AND log_hash = ? LIMIT 1")
-    .bind(ticket.daily, ticket.language, logHash).first();
+  const logHash = await sha256(
+    JSON.stringify({ keys: log.keys, gaps: log.gaps.map((gap) => Math.round(gap / DUPLICATE_GAP_MS)) }),
+  );
+  const duplicate = await env.DB.prepare(
+    "SELECT 1 FROM daily_runs WHERE daily = ? AND language = ? AND log_hash = ? LIMIT 1",
+  )
+    .bind(ticket.daily, ticket.language, logHash)
+    .first();
   const flagged = duplicate || !plausible(log.gaps.slice(1), result.rawWpm) ? 1 : 0;
 
   // the primary key keeps the first finished run; a later one changes nothing
   await env.DB.prepare(
     `INSERT INTO daily_runs (user_id, daily, language, wpm, accuracy, duration_ms, log_hash, flagged, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-  ).bind(user.id, ticket.daily, ticket.language, result.wpm, result.accuracy, Math.round(result.durationMs), logHash, flagged, now).run();
+  )
+    .bind(
+      user.id,
+      ticket.daily,
+      ticket.language,
+      result.wpm,
+      result.accuracy,
+      Math.round(result.durationMs),
+      logHash,
+      flagged,
+      now,
+    )
+    .run();
 
-  const counted = await env.DB.prepare("SELECT wpm, accuracy, flagged, log_hash FROM daily_runs WHERE user_id = ? AND daily = ? AND language = ?")
-    .bind(user.id, ticket.daily, ticket.language).first<{ wpm: number; accuracy: number; flagged: number; log_hash: string }>();
+  const counted = await env.DB.prepare(
+    "SELECT wpm, accuracy, flagged, log_hash FROM daily_runs WHERE user_id = ? AND daily = ? AND language = ?",
+  )
+    .bind(user.id, ticket.daily, ticket.language)
+    .first<{ wpm: number; accuracy: number; flagged: number; log_hash: string }>();
   if (!counted) return fail("unavailable", 503);
   const position = await boardPosition(env, ticket.daily, ticket.language, counted.wpm);
   return json({
@@ -138,7 +168,10 @@ async function cachedBoard(request: Request, env: Env, daily: number, language: 
   const hit = await cache?.match(key);
   if (hit) return (await hit.json()) as PublicBoard;
   const board = await loadBoard(env, daily, language);
-  await cache?.put(key, new Response(JSON.stringify(board), { headers: { "Cache-Control": `public, max-age=${BOARD_CACHE_SECONDS}` } }));
+  await cache?.put(
+    key,
+    new Response(JSON.stringify(board), { headers: { "Cache-Control": `public, max-age=${BOARD_CACHE_SECONDS}` } }),
+  );
   return board;
 }
 
@@ -147,8 +180,11 @@ export async function readBoard(request: Request, env: Env, daily: number, langu
   const user = await currentUser(request, env);
   let you: { rank: number; wpm: number; accuracy: number } | null = null;
   if (user) {
-    const mine = await env.DB.prepare("SELECT wpm, accuracy FROM daily_runs WHERE user_id = ? AND daily = ? AND language = ? AND flagged = 0")
-      .bind(user.id, daily, language).first<{ wpm: number; accuracy: number }>();
+    const mine = await env.DB.prepare(
+      "SELECT wpm, accuracy FROM daily_runs WHERE user_id = ? AND daily = ? AND language = ? AND flagged = 0",
+    )
+      .bind(user.id, daily, language)
+      .first<{ wpm: number; accuracy: number }>();
     if (mine) you = { ...mine, rank: (await boardPosition(env, daily, language, mine.wpm)).rank };
   }
   return json({ daily, language, today: dailyNumber(new Date()), total: board.total, you, entries: board.entries });

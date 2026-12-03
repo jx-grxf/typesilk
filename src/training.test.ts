@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordKey, trend, weakKeys, type KeyStats } from "./training";
+import { type KeyStats, recordKey, trend, weakKeys } from "./training";
 import { createTrainingSource } from "./words";
 
 function hammer(stats: KeyStats, key: string, hits: number, misses: number, gap = 100): void {
@@ -38,7 +38,7 @@ describe("weakKeys", () => {
     recordKey(stats, ",", false, null);
     recordKey(stats, "7", false, null);
     expect(Object.keys(stats)).toEqual(["ä"]);
-    expect(stats["ä"]).toMatchObject({ hits: 1, misses: 1 });
+    expect(stats.ä).toMatchObject({ hits: 1, misses: 1 });
   });
 });
 

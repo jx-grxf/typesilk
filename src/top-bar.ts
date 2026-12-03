@@ -1,6 +1,6 @@
 import { dailyKey, dailyNumber } from "./daily";
 import { $ } from "./dom";
-import { levelOf, levelProgress, localDay, pendingFreeze, type Profile } from "./profile";
+import { levelOf, levelProgress, localDay, type Profile, pendingFreeze } from "./profile";
 import type { Settings } from "./settings";
 
 /** Level, streak flame, words-per-day goal and the daily link above the test. `flare` relights the flame. */
@@ -35,7 +35,8 @@ export function renderTopBar(profile: Profile, settings: Settings, flare = false
   goal.hidden = settings.dailyGoal === 0;
   goal.classList.toggle("done", words >= settings.dailyGoal);
   goal.title = `${words} of ${settings.dailyGoal} words today`;
-  goal.querySelector<HTMLElement>(".goal-fill")!.style.transform = `scaleX(${Math.min(words / Math.max(settings.dailyGoal, 1), 1)})`;
+  goal.querySelector<HTMLElement>(".goal-fill")!.style.transform =
+    `scaleX(${Math.min(words / Math.max(settings.dailyGoal, 1), 1)})`;
 
   const daily = $("daily-link");
   const number = dailyNumber();

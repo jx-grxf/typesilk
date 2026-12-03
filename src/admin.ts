@@ -6,7 +6,16 @@ import { loadSettings } from "./settings";
 // Every string here can come from a user: names, user agents, paths. All of it goes in as text,
 // never as markup.
 
-type Player = { id: string; name: string; ready: boolean; chars: number; finish: RaceFinish | null; left: boolean; device: string | null; user: string | null };
+type Player = {
+  id: string;
+  name: string;
+  ready: boolean;
+  chars: number;
+  finish: RaceFinish | null;
+  left: boolean;
+  device: string | null;
+  user: string | null;
+};
 type Room = { code: string; phase: string; round: number; players: Player[]; createdAt: number; updatedAt: number };
 type User = {
   id: string;
@@ -19,7 +28,17 @@ type User = {
   providers: string | null;
   dailies: number;
 };
-type DailyRun = { user_id: string; username: string | null; daily: number; language: string; wpm: number; accuracy: number; duration_ms: number; flagged: number; created_at: number };
+type DailyRun = {
+  user_id: string;
+  username: string | null;
+  daily: number;
+  language: string;
+  wpm: number;
+  accuracy: number;
+  duration_ms: number;
+  flagged: number;
+  created_at: number;
+};
 type RaceFlag = {
   id: number;
   code: string;
@@ -37,7 +56,13 @@ type RaceFlag = {
 };
 type DeviceTimeout = { device_hash: string; until: number; created_at: number };
 type RemovedBest = { user_id: string; username: string | null; record_key: string; wpm: number; removed_at: number };
-type PublicProfile = { id: string; username: string; displayName: string | null; tests: number; bests: { key: string; wpm: number; accuracy: number }[] };
+type PublicProfile = {
+  id: string;
+  username: string;
+  displayName: string | null;
+  tests: number;
+  bests: { key: string; wpm: number; accuracy: number }[];
+};
 type LogEntry = { id: number; at: number; admin_id: string; action: string; target: string; detail: string | null };
 type Overview = {
   now: number;
@@ -96,7 +121,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 }
 
 const time = (ms: number | null): string =>
-  ms ? new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+  ms
+    ? new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "–";
 const short = (id: string | null): string => (id ? id.slice(0, 10) : "–");
 const round = (n: number): string => String(Math.round(n));
 
@@ -106,7 +133,9 @@ function action(label: string, run: () => Promise<void>, confirmText?: string): 
   node.addEventListener("click", () => {
     if (confirmText && !confirm(confirmText)) return;
     node.disabled = true;
-    void run().finally(() => { node.disabled = false; });
+    void run().finally(() => {
+      node.disabled = false;
+    });
   });
   return node;
 }
@@ -162,7 +191,8 @@ async function post(path: string, body: Record<string, unknown>): Promise<void> 
   await refresh();
 }
 
-const timeout = (kind: "user" | "device", target: string, hours: 0 | 1 | 24): Promise<void> => post("timeout", { kind, target, hours });
+const timeout = (kind: "user" | "device", target: string, hours: 0 | 1 | 24): Promise<void> =>
+  post("timeout", { kind, target, hours });
 
 type Target = { kind: "user" | "device"; id: string | null };
 
@@ -205,7 +235,13 @@ function roomsView(data: Overview): HTMLElement {
     for (const player of room.players) {
       const who = player.user ? `account ${short(player.user)}` : `device ${short(player.device)}`;
       const place = el("span", player.finish && !player.finish.place ? "admin-flag" : "", placeOf(player));
-      const remove = player.left ? null : action("remove", () => post("kick", { code: room.code, player: player.id }), `Remove ${player.name} from room ${room.code}?`);
+      const remove = player.left
+        ? null
+        : action(
+            "remove",
+            () => post("kick", { code: room.code, player: player.id }),
+            `Remove ${player.name} from room ${room.code}?`,
+          );
       rows.push([
         room.code,
         room.phase,
@@ -216,11 +252,24 @@ function roomsView(data: Overview): HTMLElement {
         place,
         time(room.createdAt),
         time(room.updatedAt),
-        actions(remove, ...timeoutButtons([{ kind: "user", id: player.user }, { kind: "device", id: player.device }], player.name)),
+        actions(
+          remove,
+          ...timeoutButtons(
+            [
+              { kind: "user", id: player.user },
+              { kind: "device", id: player.device },
+            ],
+            player.name,
+          ),
+        ),
       ]);
     }
   }
-  return table(["code", "phase", "player", "who", "chars", "wpm", "place", "opened", "last activity", ""], rows, [4, 5]);
+  return table(
+    ["code", "phase", "player", "who", "chars", "wpm", "place", "opened", "last activity", ""],
+    rows,
+    [4, 5],
+  );
 }
 
 function dailyRows(runs: DailyRun[]): Cell[][] {
@@ -233,7 +282,11 @@ function dailyRows(runs: DailyRun[]): Cell[][] {
     `${(run.duration_ms / 1000).toFixed(1)}s`,
     el("span", run.flagged ? "admin-flag" : "admin-muted", run.flagged ? "flagged" : "ranked"),
     time(run.created_at),
-    actions(action(run.flagged ? "unflag" : "flag", () => post("daily-flag", { user: run.user_id, daily: run.daily, language: run.language, flagged: !run.flagged }))),
+    actions(
+      action(run.flagged ? "unflag" : "flag", () =>
+        post("daily-flag", { user: run.user_id, daily: run.daily, language: run.language, flagged: !run.flagged }),
+      ),
+    ),
   ]);
 }
 
@@ -250,7 +303,15 @@ function suspiciousView(data: Overview): HTMLElement[] {
     `${round(flag.accuracy)}%`,
     `${(flag.duration_ms / 1000).toFixed(1)}s / ${(flag.elapsed_ms / 1000).toFixed(1)}s`,
     el("span", "admin-flag", REASONS[flag.reason] ?? flag.reason),
-    actions(...timeoutButtons([{ kind: "user", id: flag.user_id }, { kind: "device", id: flag.device_hash }], flag.name)),
+    actions(
+      ...timeoutButtons(
+        [
+          { kind: "user", id: flag.user_id },
+          { kind: "device", id: flag.device_hash },
+        ],
+        flag.name,
+      ),
+    ),
   ]);
   return [
     el("h3", "", "Flagged daily runs"),
@@ -261,11 +322,13 @@ function suspiciousView(data: Overview): HTMLElement[] {
 }
 
 function timeoutsView(data: Overview): HTMLElement[] {
-  const users = data.users.filter((user) => (user.timeout_until ?? 0) > data.now).map((user) => [
-    user.username ?? user.display_name ?? short(user.id),
-    time(user.timeout_until),
-    actions(action("lift", () => timeout("user", user.id, 0))),
-  ]);
+  const users = data.users
+    .filter((user) => (user.timeout_until ?? 0) > data.now)
+    .map((user) => [
+      user.username ?? user.display_name ?? short(user.id),
+      time(user.timeout_until),
+      actions(action("lift", () => timeout("user", user.id, 0))),
+    ]);
   const devices = data.deviceTimeouts.map((entry) => [
     `device ${short(entry.device_hash)}`,
     time(entry.until),
@@ -285,8 +348,15 @@ function accountsView(data: Overview): HTMLElement {
       time(user.created_at),
       String(user.dailies),
       user.public_profile ? "public" : "private",
-      el("span", timedOut ? "admin-flag" : "admin-muted", timedOut ? `until ${time(user.timeout_until)}` : user.banned_at ? "banned" : "–"),
-      actions(...timeoutButtons([{ kind: "user", id: user.id }], label), timedOut ? action("lift", () => timeout("user", user.id, 0)) : null),
+      el(
+        "span",
+        timedOut ? "admin-flag" : "admin-muted",
+        timedOut ? `until ${time(user.timeout_until)}` : user.banned_at ? "banned" : "–",
+      ),
+      actions(
+        ...timeoutButtons([{ kind: "user", id: user.id }], label),
+        timedOut ? action("lift", () => timeout("user", user.id, 0)) : null,
+      ),
     ];
   });
   return table(["username", "display name", "sign-in", "created", "dailies", "profile", "timeout", ""], rows, [4]);
@@ -297,12 +367,24 @@ function profilesView(data: Overview): HTMLElement[] {
     const bests = el("span", "admin-bests");
     for (const best of profile.bests) {
       const item = el("span", "admin-best");
-      item.append(el("span", "", `${best.key} ${round(best.wpm)}`), action("remove", () => post("remove-best", { user: profile.id, key: best.key }), `Remove ${profile.username}'s best of ${round(best.wpm)} wpm in ${best.key}?`));
+      item.append(
+        el("span", "", `${best.key} ${round(best.wpm)}`),
+        action(
+          "remove",
+          () => post("remove-best", { user: profile.id, key: best.key }),
+          `Remove ${profile.username}'s best of ${round(best.wpm)} wpm in ${best.key}?`,
+        ),
+      );
       bests.append(item);
     }
     return [profile.username, profile.displayName ?? "–", String(profile.tests), profile.bests.length ? bests : "–"];
   });
-  const removed = data.removedBests.map((entry) => [entry.username ?? short(entry.user_id), entry.record_key, `${round(entry.wpm)} and up`, time(entry.removed_at)]);
+  const removed = data.removedBests.map((entry) => [
+    entry.username ?? short(entry.user_id),
+    entry.record_key,
+    `${round(entry.wpm)} and up`,
+    time(entry.removed_at),
+  ]);
   return [
     table(["username", "display name", "runs", "best per setup"], rows, [2]),
     el("h3", "", "Removed bests"),
@@ -311,7 +393,10 @@ function profilesView(data: Overview): HTMLElement[] {
 }
 
 function logView(data: Overview): HTMLElement {
-  return table(["when", "action", "target", "detail"], data.log.map((entry) => [time(entry.at), entry.action, entry.target, entry.detail ?? ""]));
+  return table(
+    ["when", "action", "target", "detail"],
+    data.log.map((entry) => [time(entry.at), entry.action, entry.target, entry.detail ?? ""]),
+  );
 }
 
 function trafficView(): HTMLElement {
@@ -320,20 +405,49 @@ function trafficView(): HTMLElement {
   const load = action("load the last 24 hours", async () => {
     result.replaceChildren(el("p", "admin-empty", "Asking Cloudflare."));
     const response = await fetch("/api/admin/traffic", { credentials: "same-origin" });
-    const body = (await response.json().catch(() => ({}))) as { clients?: Client[]; error?: string; messages?: string[] };
+    const body = (await response.json().catch(() => ({}))) as {
+      clients?: Client[];
+      error?: string;
+      messages?: string[];
+    };
     if (!response.ok || !body.clients) {
-      result.replaceChildren(el("p", "admin-empty", `No traffic data: ${body.error ?? response.status}${body.messages?.length ? `, ${body.messages.join("; ")}` : ""}.`));
+      result.replaceChildren(
+        el(
+          "p",
+          "admin-empty",
+          `No traffic data: ${body.error ?? response.status}${body.messages?.length ? `, ${body.messages.join("; ")}` : ""}.`,
+        ),
+      );
       return;
     }
     const rows = body.clients.map((client) => {
       const agents = el("span", "admin-list");
-      for (const agent of client.agents) agents.append(el("span", "", `${agent.requests} × ${agent.agent || "(none)"}`));
+      for (const agent of client.agents)
+        agents.append(el("span", "", `${agent.requests} × ${agent.agent || "(none)"}`));
       const paths = el("span", "admin-list");
       for (const path of client.paths) paths.append(el("span", "", `${path.requests} × ${path.path}`));
-      const statuses = Object.entries(client.statuses).sort(([a], [b]) => a.localeCompare(b)).map(([code, count]) => `${code}: ${count}`).join(", ");
-      return [client.ip, client.country || "–", String(client.requests), time(Date.parse(client.first)), time(Date.parse(client.last)), statuses, agents, paths];
+      const statuses = Object.entries(client.statuses)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([code, count]) => `${code}: ${count}`)
+        .join(", ");
+      return [
+        client.ip,
+        client.country || "–",
+        String(client.requests),
+        time(Date.parse(client.first)),
+        time(Date.parse(client.last)),
+        statuses,
+        agents,
+        paths,
+      ];
     });
-    result.replaceChildren(table(["ip", "country", "requests", "first seen", "last seen", "statuses", "user agents", "/api and /race paths"], rows, [2]));
+    result.replaceChildren(
+      table(
+        ["ip", "country", "requests", "first seen", "last seen", "statuses", "user agents", "/api and /race paths"],
+        rows,
+        [2],
+      ),
+    );
   });
   wrap.append(el("p", "admin-note", "Read live from Cloudflare's analytics and not stored."), actions(load), result);
   return wrap;
@@ -358,7 +472,11 @@ function render(data: Overview): void {
 async function refresh(): Promise<void> {
   const response = await fetch("/api/admin/overview", { credentials: "same-origin" });
   if (!response.ok) {
-    setStatus(response.status === 404 ? "Not available. Sign in again or reload." : `The overview didn't load (${response.status}).`);
+    setStatus(
+      response.status === 404
+        ? "Not available. Sign in again or reload."
+        : `The overview didn't load (${response.status}).`,
+    );
     return;
   }
   render((await response.json()) as Overview);

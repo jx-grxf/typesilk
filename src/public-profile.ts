@@ -41,7 +41,10 @@ function render(root: HTMLElement, data: PublicProfile): void {
   avatar.append(avatarNode(data.username));
   const who = el("div", "who");
   const earned = BADGES.filter((badge) => data.badges[badge.id]).length;
-  who.append(el("h2", "", name), el("p", "", `@${data.username} · Level ${data.level} · ${earned} of ${BADGES.length} badges`));
+  who.append(
+    el("h2", "", name),
+    el("p", "", `@${data.username} · Level ${data.level} · ${earned} of ${BADGES.length} badges`),
+  );
   const shelf = el("div", "showcase");
   for (const badge of showcase(profile)) shelf.append(badgeCard(badge, profile).querySelector("svg")!);
   identity.append(avatar, who, shelf);
@@ -58,19 +61,22 @@ function render(root: HTMLElement, data: PublicProfile): void {
 
   const parts: HTMLElement[] = [head, renderActivity(data.days)];
   if (data.recent.length >= 3) {
-    parts.push(buildChart(data.recent, {
-      title: "Speed over the latest runs",
-      description: "Words per minute of each recent run, oldest first",
-      tick: (i) => `#${i + 1}`,
-      point: (i) => `run ${i + 1}`,
-    }));
+    parts.push(
+      buildChart(data.recent, {
+        title: "Speed over the latest runs",
+        description: "Words per minute of each recent run, oldest first",
+        tick: (i) => `#${i + 1}`,
+        point: (i) => `run ${i + 1}`,
+      }),
+    );
   }
 
   const badges = el("section", "badges");
   badges.append(el("h3", "", "Badges"));
   const grid = el("div", "badge-grid");
-  const owned = BADGES.filter((badge) => data.badges[badge.id])
-    .sort((a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity));
+  const owned = BADGES.filter((badge) => data.badges[badge.id]).sort(
+    (a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity),
+  );
   for (const badge of owned) grid.append(badgeCard(badge, profile));
   if (owned.length === 0) grid.append(el("p", "empty", "No badges yet."));
   badges.append(grid);

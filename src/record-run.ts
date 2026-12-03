@@ -54,40 +54,54 @@ export function recordRun(profile: Profile, run: FinishedRun, today = localDay()
       accuracy: run.accuracy,
       chars: run.chars,
       series: run.samples,
-      countsForRecord: human && !run.failed && run.durationMs >= 5000 && run.mode !== "zen" && run.mode !== "custom" && run.mode !== "daily",
+      countsForRecord:
+        human &&
+        !run.failed &&
+        run.durationMs >= 5000 &&
+        run.mode !== "zen" &&
+        run.mode !== "custom" &&
+        run.mode !== "daily",
     },
     today,
   );
   // zen has no target text, so anything typed there would count
-  if (run.mode !== "zen" && human) recordDay(profile.days, today, { chars: run.chars, ms: run.durationMs, wpm: run.wpm });
+  if (run.mode !== "zen" && human)
+    recordDay(profile.days, today, { chars: run.chars, ms: run.durationMs, wpm: run.wpm });
 
   const finished = !run.failed && run.mode !== "zen" && run.mode !== "custom";
   if (finished && run.mode === "quote") profile.quotes++;
-  if (finished && run.durationMs >= 30000 && !profile.languages.includes(run.language)) profile.languages.push(run.language);
+  if (finished && run.durationMs >= 30000 && !profile.languages.includes(run.language))
+    profile.languages.push(run.language);
 
-  const badges = awardBadges(profile, human
-    ? {
-      mode: run.mode,
-      seconds: run.durationMs / 1000,
-      wpm: run.wpm,
-      accuracy: run.accuracy,
-      consistency: consistency(run.series),
-      words: run.words,
-      finished: !run.failed,
-      quoteLength: run.quoteLength,
-      language: run.language,
-      backspaces: run.backspaces,
-      saidName: run.saidName,
-      firstToday,
-      newBest: reward.isBest,
-    }
-    : null);
+  const badges = awardBadges(
+    profile,
+    human
+      ? {
+          mode: run.mode,
+          seconds: run.durationMs / 1000,
+          wpm: run.wpm,
+          accuracy: run.accuracy,
+          consistency: consistency(run.series),
+          words: run.words,
+          finished: !run.failed,
+          quoteLength: run.quoteLength,
+          language: run.language,
+          backspaces: run.backspaces,
+          saidName: run.saidName,
+          firstToday,
+          newBest: reward.isBest,
+        }
+      : null,
+  );
 
   return {
     reward,
     human,
     badges,
     firstToday,
-    daily: run.daily === null ? null : { number: run.daily, first: firstDaily, firstWpm: profile.dailies[entry!]?.wpm ?? null },
+    daily:
+      run.daily === null
+        ? null
+        : { number: run.daily, first: firstDaily, firstWpm: profile.dailies[entry!]?.wpm ?? null },
   };
 }

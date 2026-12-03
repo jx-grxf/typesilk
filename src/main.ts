@@ -20,17 +20,28 @@ import { ProfilePage } from "./profile-page";
 import { ProfileStore } from "./profile-store";
 import { QUOTE_LENGTHS } from "./quotes";
 import { TypingSession } from "./session";
-import { loadSettings, MODES, saveSettings, shownTheme, type Mode, type Settings } from "./settings";
+import { loadSettings, MODES, type Mode, type Settings, saveSettings, shownTheme } from "./settings";
 import { Sound } from "./sound";
 import { applySpringTokens } from "./spring";
 import { renderTopBar } from "./top-bar";
-import { buildPanel, segment, toggleWord, type Segment } from "./ui";
+import { buildPanel, type Segment, segment, toggleWord } from "./ui";
 import { LANGUAGES, type Language } from "./words";
 
 // changing any of these throws away the current test
 const TEST_KEYS: (keyof Settings)[] = [
-  "mode", "time", "count", "quoteLength", "customText", "customShuffle",
-  "language", "wordList", "punctuation", "numbers", "textSize", "layout", "font",
+  "mode",
+  "time",
+  "count",
+  "quoteLength",
+  "customText",
+  "customShuffle",
+  "language",
+  "wordList",
+  "punctuation",
+  "numbers",
+  "textSize",
+  "layout",
+  "font",
 ];
 
 const settings = loadSettings();
@@ -81,18 +92,28 @@ const customText = new CustomTextDialog(
   (patch) => change(patch),
 );
 
-const palette = new Palette($("palette"), $<HTMLInputElement>("palette-input"), $("palette-list"), $("palette-hl"), () => commands({
-  settings,
-  level: levelOf(store.profile.xp),
-  hasWeakKeys: session.weakKeys.length > 0,
-  change,
-  restart: () => void session.restart(),
-  showProfile: () => profilePage.show(),
-  openCustom: () => customText.open(),
-  openSettings: () => setPanel(true),
-  previewTheme: (theme) => { root.dataset.theme = theme; },
-  previewSound: (pack) => void sound.use(pack).then(() => sound.preview()),
-}), () => applySettings());
+const palette = new Palette(
+  $("palette"),
+  $<HTMLInputElement>("palette-input"),
+  $("palette-list"),
+  $("palette-hl"),
+  () =>
+    commands({
+      settings,
+      level: levelOf(store.profile.xp),
+      hasWeakKeys: session.weakKeys.length > 0,
+      change,
+      restart: () => void session.restart(),
+      showProfile: () => profilePage.show(),
+      openCustom: () => customText.open(),
+      openSettings: () => setPanel(true),
+      previewTheme: (theme) => {
+        root.dataset.theme = theme;
+      },
+      previewSound: (pack) => void sound.use(pack).then(() => sound.preview()),
+    }),
+  () => applySettings(),
+);
 
 function panelOpen(): boolean {
   return document.body.classList.contains("panel-open");
@@ -148,10 +169,26 @@ function change(patch: Partial<Settings>): void {
 }
 
 function buildControls(): void {
-  const modeSeg = segment(MODES.map((value) => ({ label: value, value })), settings.mode, (mode: Mode) => change({ mode }));
-  const timeSeg = segment([15, 30, 60].map((value) => ({ label: String(value), value })), settings.time, (time) => change({ time }));
-  const countSeg = segment([25, 50, 100].map((value) => ({ label: String(value), value })), settings.count, (count) => change({ count }));
-  const quoteSeg = segment(QUOTE_LENGTHS.map((value) => ({ label: value, value })), settings.quoteLength, (quoteLength) => change({ quoteLength }));
+  const modeSeg = segment(
+    MODES.map((value) => ({ label: value, value })),
+    settings.mode,
+    (mode: Mode) => change({ mode }),
+  );
+  const timeSeg = segment(
+    [15, 30, 60].map((value) => ({ label: String(value), value })),
+    settings.time,
+    (time) => change({ time }),
+  );
+  const countSeg = segment(
+    [25, 50, 100].map((value) => ({ label: String(value), value })),
+    settings.count,
+    (count) => change({ count }),
+  );
+  const quoteSeg = segment(
+    QUOTE_LENGTHS.map((value) => ({ label: value, value })),
+    settings.quoteLength,
+    (quoteLength) => change({ quoteLength }),
+  );
   timeSeg.root.classList.add("only-time");
   countSeg.root.classList.add("only-count");
   quoteSeg.root.classList.add("only-quote");
@@ -239,7 +276,9 @@ if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) {
 
 async function boot(): Promise<void> {
   if (/Mac|iPhone|iPad/.test(navigator.platform)) {
-    document.querySelectorAll(".palette-key").forEach((key) => { key.textContent = "⌘k"; });
+    document.querySelectorAll(".palette-key").forEach((key) => {
+      key.textContent = "⌘k";
+    });
     $("custom-key").textContent = "⌘ enter";
   }
   const version = $<HTMLAnchorElement>("version");

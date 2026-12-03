@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyProfile } from "./profile";
 import { mergeProfiles, sanitizeProfile } from "./profile-merge";
-import { recordPair, weakPairs, type KeyStats } from "./training";
+import { type KeyStats, recordPair, weakPairs } from "./training";
 import { createTrainingSource } from "./words";
 
 const typed = (stats: KeyStats, pair: string, gap: number, times = 10, misses = 0): void => {

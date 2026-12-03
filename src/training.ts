@@ -5,7 +5,13 @@ const MIN_SAMPLES = 12;
 const MAX_GAP_MS = 1500;
 const LETTER = /^\p{L}$/u;
 
-export function recordKey(stats: KeyStats, expected: string, correct: boolean, gapMs: number | null, pair = false): void {
+export function recordKey(
+  stats: KeyStats,
+  expected: string,
+  correct: boolean,
+  gapMs: number | null,
+  pair = false,
+): void {
   const key = expected.toLowerCase();
   if (!pair && !LETTER.test(key)) return;
   const stat = (stats[key] ??= { hits: 0, misses: 0, time: 0, timed: 0 });
@@ -20,7 +26,13 @@ export function recordKey(stats: KeyStats, expected: string, correct: boolean, g
 const MIN_PAIR_SAMPLES = 8;
 
 /** Times the second letter of a pair, typed right after a correct first one in the same word. */
-export function recordPair(stats: KeyStats, previous: string, expected: string, correct: boolean, gapMs: number | null): void {
+export function recordPair(
+  stats: KeyStats,
+  previous: string,
+  expected: string,
+  correct: boolean,
+  gapMs: number | null,
+): void {
   const pair = (previous + expected).toLowerCase();
   if (!LETTER.test(pair[0] ?? "") || !LETTER.test(pair[1] ?? "") || pair.length !== 2) return;
   recordKey(stats, pair, correct, gapMs, true);

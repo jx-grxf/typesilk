@@ -1,6 +1,6 @@
 import type { DayStat, Days } from "./activity";
-import type { DailyResult, Dailies } from "./daily";
-import { dayNumber, emptyProfile, type Best, type Profile } from "./profile";
+import type { Dailies, DailyResult } from "./daily";
+import { type Best, dayNumber, emptyProfile, type Profile } from "./profile";
 import type { HistoryEntry, KeyStat, KeyStats } from "./training";
 
 // Every device keeps its own share of the profile and the account shows the sum of all shares.
@@ -82,7 +82,8 @@ export function mergeProfiles(profiles: Profile[]): Profile {
     merged.races.played += profile.races.played;
     merged.races.won += profile.races.won;
     const closest = profile.races.closest;
-    if (closest !== null && (merged.races.closest === null || closest < merged.races.closest)) merged.races.closest = closest;
+    if (closest !== null && (merged.races.closest === null || closest < merged.races.closest))
+      merged.races.closest = closest;
     for (const [key, best] of Object.entries(profile.bests)) {
       if (!merged.bests[key] || best.wpm > merged.bests[key].wpm) merged.bests[key] = best;
     }
@@ -106,8 +107,13 @@ export function mergeProfiles(profiles: Profile[]): Profile {
   // runs from before sync have no time; the stable sort keeps them in their device's order
   merged.history = history.sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).slice(-HISTORY_LIMIT);
   // another device may have typed on the day this one froze over
-  merged.frozen = merged.frozen.filter((day) => !merged.days[day]).sort().slice(-MAX_FROZEN);
-  merged.streakDays = merged.lastDay ? mergedStreak(profiles, merged.days, merged.lastDay, new Set(merged.frozen.map(dayNumber))) : 0;
+  merged.frozen = merged.frozen
+    .filter((day) => !merged.days[day])
+    .sort()
+    .slice(-MAX_FROZEN);
+  merged.streakDays = merged.lastDay
+    ? mergedStreak(profiles, merged.days, merged.lastDay, new Set(merged.frozen.map(dayNumber)))
+    : 0;
   return merged;
 }
 
@@ -190,7 +196,10 @@ export function sanitizeProfile(value: unknown): Profile {
   profile.races = {
     played: count(races.played),
     won: Math.min(count(races.won), count(races.played)),
-    closest: typeof races.closest === "number" && Number.isFinite(races.closest) && races.closest >= 0 ? Math.min(races.closest, MAX_RACE_MS) : null,
+    closest:
+      typeof races.closest === "number" && Number.isFinite(races.closest) && races.closest >= 0
+        ? Math.min(races.closest, MAX_RACE_MS)
+        : null,
   };
   profile.streakDays = Math.floor(count(raw.streakDays, MAX_STREAK));
   profile.lastDay = typeof raw.lastDay === "string" && DAY.test(raw.lastDay) ? raw.lastDay : null;
@@ -205,13 +214,19 @@ export function sanitizeProfile(value: unknown): Profile {
     if (BADGE_ID.test(id) && typeof day === "string" && DAY.test(day)) profile.badges[id] = day;
   }
   if (Array.isArray(raw.languages)) {
-    profile.languages = [...new Set(raw.languages.filter((l): l is string => typeof l === "string" && LANGUAGE.test(l)))].slice(0, MAX_LANGUAGES);
+    profile.languages = [
+      ...new Set(raw.languages.filter((l): l is string => typeof l === "string" && LANGUAGE.test(l))),
+    ].slice(0, MAX_LANGUAGES);
   }
   if (Array.isArray(raw.frozen)) {
-    profile.frozen = [...new Set(raw.frozen.filter((d): d is string => typeof d === "string" && DAY.test(d)))].sort().slice(-MAX_FROZEN);
+    profile.frozen = [...new Set(raw.frozen.filter((d): d is string => typeof d === "string" && DAY.test(d)))]
+      .sort()
+      .slice(-MAX_FROZEN);
   }
   if (Array.isArray(raw.history)) {
-    profile.history = raw.history.slice(-HISTORY_LIMIT).map(record)
+    profile.history = raw.history
+      .slice(-HISTORY_LIMIT)
+      .map(record)
       .filter((entry) => typeof entry.key === "string" && RECORD_KEY.test(entry.key))
       .map((entry) => {
         const clean: HistoryEntry = { key: entry.key as string, wpm: count(entry.wpm, 1000) };

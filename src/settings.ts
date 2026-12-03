@@ -1,8 +1,7 @@
 import { QUOTE_LENGTHS, type QuoteLength } from "./quotes";
 import { SOUND_PACKS, type SoundPack } from "./sound";
 import { SETTINGS_KEY as KEY, THEME_LEVELS, THEMES, type Theme } from "./themes";
-import { effectiveSize, WORD_LIST_SIZES, type Language, type WordListSize } from "./words";
-
+import { effectiveSize, type Language, WORD_LIST_SIZES, type WordListSize } from "./words";
 
 export const MODES = ["time", "words", "quote", "zen", "custom", "perfect", "endless", "train"] as const;
 /** The daily lives in the header, not in the mode bar. */
@@ -110,10 +109,13 @@ export function saveSettings(settings: Settings): void {
 /** Records are kept per setup, because a 15s sprint and a 60s run aren't comparable. */
 export function recordKey(s: Settings): string {
   const length =
-    s.mode === "time" ? s.time
-    : s.mode === "quote" ? s.quoteLength
-    : s.mode === "endless" || s.mode === "zen" || s.mode === "custom" ? 0
-    : s.count;
+    s.mode === "time"
+      ? s.time
+      : s.mode === "quote"
+        ? s.quoteLength
+        : s.mode === "endless" || s.mode === "zen" || s.mode === "custom"
+          ? 0
+          : s.count;
   const wordBased = s.mode !== "quote" && s.mode !== "zen" && s.mode !== "custom";
   const parts = [s.mode, length, s.language, s.punctuation ? "p" : "", s.numbers ? "n" : ""];
   // older records were all made with the short list, so only the long one gets a marker

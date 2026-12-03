@@ -3,7 +3,10 @@ export type Ticket = { user: string; daily: number; language: string; issuedAt: 
 const encoder = new TextEncoder();
 
 function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
@@ -12,7 +15,10 @@ function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
 }
 
 function key(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  return crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+    "verify",
+  ]);
 }
 
 export async function signTicket(ticket: Ticket, secret: string): Promise<string> {
@@ -26,7 +32,12 @@ export async function verifyTicket(token: unknown, secret: string): Promise<Tick
   const [payload, signature, ...rest] = token.split(".");
   if (!payload || !signature || rest.length > 0) return null;
   try {
-    const valid = await crypto.subtle.verify("HMAC", await key(secret), fromBase64url(signature), encoder.encode(payload));
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      await key(secret),
+      fromBase64url(signature),
+      encoder.encode(payload),
+    );
     if (!valid) return null;
     return JSON.parse(new TextDecoder().decode(fromBase64url(payload))) as Ticket;
   } catch {

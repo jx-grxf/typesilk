@@ -22,12 +22,18 @@ function base64urlBytes(text: string): Uint8Array<ArrayBuffer> {
 
 function decodeJson(text: string): Record<string, unknown> | null {
   const value = JSON.parse(new TextDecoder().decode(base64urlBytes(text))) as unknown;
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 /** Accepts "team.cloudflareaccess.com" with or without https:// and a trailing slash; anything else is no team at all. */
 export function teamDomain(value: string | undefined): string | null {
-  const host = (value ?? "").trim().toLowerCase().replace(/^https:\/\//, "").replace(/\/$/, "");
+  const host = (value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https:\/\//, "")
+    .replace(/\/$/, "");
   return TEAM_DOMAIN.test(host) ? host : null;
 }
 
@@ -40,7 +46,16 @@ async function fetchKeys(team: string): Promise<Map<string, CryptoKey>> {
   for (const jwk of body.keys ?? []) {
     if (jwk.kty !== "RSA" || typeof jwk.kid !== "string" || (jwk.alg !== undefined && jwk.alg !== "RS256")) continue;
     const { kid, kty, n, e } = jwk;
-    keys.set(kid, await crypto.subtle.importKey("jwk", { kty, n, e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]));
+    keys.set(
+      kid,
+      await crypto.subtle.importKey(
+        "jwk",
+        { kty, n, e, alg: "RS256", ext: true },
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+        false,
+        ["verify"],
+      ),
+    );
   }
   cached = { team, keys, at: lastFetch };
   return keys;
@@ -57,7 +72,12 @@ async function keyFor(team: string, kid: string): Promise<CryptoKey | null> {
 }
 
 /** True only for an RS256 token signed by the team's current keys, for this application, inside its lifetime. */
-export async function verifyAccessJwt(token: string | null, teamValue: string | undefined, audience: string | undefined, now = Date.now()): Promise<boolean> {
+export async function verifyAccessJwt(
+  token: string | null,
+  teamValue: string | undefined,
+  audience: string | undefined,
+  now = Date.now(),
+): Promise<boolean> {
   const team = teamDomain(teamValue);
   if (!token || !team || !audience || token.length > MAX_TOKEN) return false;
   const parts = token.split(".");
@@ -73,12 +93,19 @@ export async function verifyAccessJwt(token: string | null, teamValue: string | 
     if (!audiences.includes(audience)) return false;
     if (claims.iss !== `https://${team}`) return false;
     if (typeof claims.exp !== "number" || claims.exp + CLOCK_SKEW_S <= seconds) return false;
-    if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf - CLOCK_SKEW_S > seconds)) return false;
-    if (claims.iat !== undefined && (typeof claims.iat !== "number" || claims.iat - CLOCK_SKEW_S > seconds)) return false;
+    if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf - CLOCK_SKEW_S > seconds))
+      return false;
+    if (claims.iat !== undefined && (typeof claims.iat !== "number" || claims.iat - CLOCK_SKEW_S > seconds))
+      return false;
 
     const key = await keyFor(team, header.kid);
     if (!key) return false;
-    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64urlBytes(signature), new TextEncoder().encode(`${head}.${body}`));
+    return await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      base64urlBytes(signature),
+      new TextEncoder().encode(`${head}.${body}`),
+    );
   } catch (error) {
     // a malformed token or an unreachable key endpoint both end in no
     console.warn("access jwt", error instanceof Error ? error.message : "invalid");

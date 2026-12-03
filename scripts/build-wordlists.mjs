@@ -3,7 +3,9 @@
 import { writeFileSync } from "node:fs";
 
 const SIZES = { english: 20000, german: 10000 };
-const FILLERS = new Set("uh um umm hmm mm mmm huh eh ah ahh oh ohh ha hah heh aw ow yo ya gonna wanna gotta ain".split(" "));
+const FILLERS = new Set(
+  "uh um umm hmm mm mmm huh eh ah ahh oh ohh ha hah heh aw ow yo ya gonna wanna gotta ain".split(" "),
+);
 const FRAGMENTS = new Set("s t m d ll re ve".split(" "));
 // past this rank subtitle lists are mostly names and noise unless the word also shows up in prose
 const PLAIN_RANK = 3000;
@@ -13,7 +15,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Wiktionary rate-limits bursts, so requests go one by one and back off on 429. */
 async function text(url, attempt = 0) {
-  const response = await fetch(url, { headers: { "user-agent": "typesilk word list build (github.com/jx-grxf/typesilk)" } });
+  const response = await fetch(url, {
+    headers: { "user-agent": "typesilk word list build (github.com/jx-grxf/typesilk)" },
+  });
   if (response.status === 429 && attempt < 5) {
     await sleep(2000 * 2 ** attempt);
     return text(url, attempt + 1);
@@ -40,19 +44,30 @@ async function wiktionary(page) {
 /** Fetched at build time only and never stored in the repository. */
 async function blocklist() {
   const lists = await inOrder(["en", "de"], (language) =>
-    text(`https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/master/${language}`));
-  return new Set(lists.join("\n").split("\n").map((w) => w.trim().toLowerCase()).filter((w) => w && !w.includes(" ")));
+    text(
+      `https://raw.githubusercontent.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words/master/${language}`,
+    ),
+  );
+  return new Set(
+    lists
+      .join("\n")
+      .split("\n")
+      .map((w) => w.trim().toLowerCase())
+      .filter((w) => w && !w.includes(" ")),
+  );
 }
 
 // plain words that happen to contain a blocked one
-const HARMLESS = new Set((
-  "cocktail cocktails peacock peacocks cockpit cockroach cockroaches cockney cockles woodcock hitchcock hancock babcock "
-  + "therapist therapists pakistan pakistani spice spices spiced spicer compass scatter scattered assess assist assume "
-  + "titles titled titans teaspoon impasse tetanus molasses montenegro talcum harpoon saltwater twinkling buttery butters "
-  + "sexton sussex wessex skeeter dickson witherspoon cummings milford "
-  + "österreichische österreichischen englische englischen russische russischen militärische militärischen "
-  + "künstlerische künstlerischen olympischen ungarische ungarischen philosophischen gegnerischen israelischen"
-).split(" "));
+const HARMLESS = new Set(
+  (
+    "cocktail cocktails peacock peacocks cockpit cockroach cockroaches cockney cockles woodcock hitchcock hancock babcock " +
+    "therapist therapists pakistan pakistani spice spices spiced spicer compass scatter scattered assess assist assume " +
+    "titles titled titans teaspoon impasse tetanus molasses montenegro talcum harpoon saltwater twinkling buttery butters " +
+    "sexton sussex wessex skeeter dickson witherspoon cummings milford " +
+    "österreichische österreichischen englische englischen russische russischen militärische militärischen " +
+    "künstlerische künstlerischen olympischen ungarische ungarischen philosophischen gegnerischen israelischen"
+  ).split(" "),
+);
 const SHORT_ENDINGS = ["s", "es"];
 const LONG_ENDINGS = ["ed", "er", "ers", "ing", "en", "e", "n"];
 
@@ -60,8 +75,10 @@ const LONG_ENDINGS = ["ed", "er", "ers", "ing", "en", "e", "n"];
 function blockedForm(lower, blocked) {
   if (blocked.has(lower)) return true;
   const stem = (ending) => lower.slice(0, lower.length - ending.length);
-  return SHORT_ENDINGS.some((e) => lower.endsWith(e) && stem(e).length >= 3 && blocked.has(stem(e)))
-    || LONG_ENDINGS.some((e) => lower.endsWith(e) && stem(e).length >= 5 && blocked.has(stem(e)));
+  return (
+    SHORT_ENDINGS.some((e) => lower.endsWith(e) && stem(e).length >= 3 && blocked.has(stem(e))) ||
+    LONG_ENDINGS.some((e) => lower.endsWith(e) && stem(e).length >= 5 && blocked.has(stem(e)))
+  );
 }
 
 /**
@@ -75,8 +92,9 @@ function offensive(word, blocked, vocabulary) {
   for (let cut = 3; !hit && cut <= lower.length - 3; cut++) {
     const head = lower.slice(0, cut);
     const tail = lower.slice(cut);
-    hit = (blocked.has(head) && tail.length >= 4 && vocabulary.has(tail))
-      || (head.length >= 4 && vocabulary.has(head) && blockedForm(tail, blocked) && !vocabulary.has(lower.slice(cut - 1)));
+    hit =
+      (blocked.has(head) && tail.length >= 4 && vocabulary.has(tail)) ||
+      (head.length >= 4 && vocabulary.has(head) && blockedForm(tail, blocked) && !vocabulary.has(lower.slice(cut - 1)));
   }
   if (hit) dropped.add(word);
   return hit;
@@ -101,13 +119,22 @@ function properNoun(word, cased) {
   return entry !== undefined && entry.upper < entry.lower;
 }
 
-const wikipediaPages = ["", "/10001-20000", "/20001-30000", "/30001-40000", "/40001-50000", "/50001-60000"].map((p) => `Wiktionary:Frequency lists/English/Wikipedia (2016)${p}`);
+const wikipediaPages = ["", "/10001-20000", "/20001-30000", "/30001-40000", "/40001-50000", "/50001-60000"].map(
+  (p) => `Wiktionary:Frequency lists/English/Wikipedia (2016)${p}`,
+);
 const englishCasing = casing((await inOrder(wikipediaPages, wiktionary)).flat());
 
 async function english() {
   const blocked = await blocklist();
-  const raw = await text("https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt");
-  const vocabulary = new Set(raw.split("\n").map((line) => line.split(" ")[0]).filter((w) => w.length >= 3));
+  const raw = await text(
+    "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt",
+  );
+  const vocabulary = new Set(
+    raw
+      .split("\n")
+      .map((line) => line.split(" ")[0])
+      .filter((w) => w.length >= 3),
+  );
   const out = [];
   const seen = new Set();
   for (const line of raw.split("\n")) {
@@ -117,7 +144,7 @@ async function english() {
     if (word.length === 1 && word !== "a" && word !== "i") continue;
     if (offensive(word, blocked, vocabulary) || properNoun(word, englishCasing)) continue;
     if (out.length >= PLAIN_RANK && !(englishCasing.get(word)?.lower < Infinity)) continue;
-    if (word === "i" || word.startsWith("i'")) word = "I" + word.slice(1);
+    if (word === "i" || word.startsWith("i'")) word = `I${word.slice(1)}`;
     if (seen.has(word)) continue;
     seen.add(word);
     out.push(word);
@@ -130,12 +157,15 @@ async function german() {
   const blocked = await blocklist();
   const spoken = new Set(
     (await text("https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/de/de_50k.txt"))
-      .split("\n").map((line) => line.split(" ")[0]),
+      .split("\n")
+      .map((line) => line.split(" ")[0]),
   );
-  const words = (await inOrder([
-    "Wiktionary:Frequency lists/German/Mixed web 3M",
-    "Wiktionary:Frequency lists/German/Mixed web 3M/10000-50000",
-  ], wiktionary)).flat();
+  const words = (
+    await inOrder(
+      ["Wiktionary:Frequency lists/German/Mixed web 3M", "Wiktionary:Frequency lists/German/Mixed web 3M/10000-50000"],
+      wiktionary,
+    )
+  ).flat();
   // a word that is lowercase in running text only looks capitalised at the start of sentences
   const firstLower = new Map();
   words.forEach((word, rank) => {
@@ -163,9 +193,12 @@ async function german() {
   return out;
 }
 
-for (const [language, build] of [["english", english], ["german", german]]) {
+for (const [language, build] of [
+  ["english", english],
+  ["german", german],
+]) {
   const words = await build();
-  writeFileSync(`public/words/${language}.txt`, words.join("\n") + "\n");
+  writeFileSync(`public/words/${language}.txt`, `${words.join("\n")}\n`);
   console.log(`${language}: ${words.length} words`);
 }
 if (process.env.SHOW_DROPPED) writeFileSync(process.env.SHOW_DROPPED, [...dropped].join("\n"));

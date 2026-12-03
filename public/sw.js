@@ -77,8 +77,20 @@ function isAdmin(pathname) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || isAdmin(url.pathname)) return;
+  if (
+    request.method !== "GET" ||
+    url.origin !== location.origin ||
+    url.pathname.startsWith("/api/") ||
+    isAdmin(url.pathname)
+  )
+    return;
   if (request.mode === "navigate") event.respondWith(networkFirst(request));
   else if (url.pathname.startsWith("/assets/")) event.respondWith(cacheFirst(request));
-  else if (url.pathname.startsWith("/words/") || url.pathname.startsWith("/sounds/") || url.pathname.startsWith("/icon-") || url.pathname.startsWith("/favicon")) event.respondWith(staleWhileRevalidate(request, event));
+  else if (
+    url.pathname.startsWith("/words/") ||
+    url.pathname.startsWith("/sounds/") ||
+    url.pathname.startsWith("/icon-") ||
+    url.pathname.startsWith("/favicon")
+  )
+    event.respondWith(staleWhileRevalidate(request, event));
 });

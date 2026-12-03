@@ -1,4 +1,4 @@
-import { REMOVED_CLOSE, type ClientMessage, type ServerMessage } from "../race-protocol";
+import { type ClientMessage, REMOVED_CLOSE, type ServerMessage } from "../race-protocol";
 
 export type CloseReason = "removed" | "refused" | "kicked" | "dropped";
 

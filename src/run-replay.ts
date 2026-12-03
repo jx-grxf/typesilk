@@ -28,13 +28,13 @@ function wordHtml(word: string, input: string, active: boolean): string {
     const target = word[i];
     const cls = typed === undefined ? "todo" : target === undefined ? "bad extra" : typed === target ? "ok" : "bad";
     const caret = active && i === input.length ? " at" : "";
-    html += `<span class="${cls}${caret}">${escape(typed ?? target ?? "")}</span>`;
+    html += `<span class="${cls}${caret}">${escapeHtml(typed ?? target ?? "")}</span>`;
   }
   if (active && input.length >= length) html += `<span class="todo at end"> </span>`;
   return html;
 }
 
-function escape(text: string): string {
+function escapeHtml(text: string): string {
   return text.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 }
 

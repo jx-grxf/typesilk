@@ -3,7 +3,7 @@ import { MAX_RAW_WPM } from "../../src/activity";
 import { emptyProfile } from "../../src/profile";
 import worker from "../index";
 import { withinLimits } from "../profile-limits";
-import { harness, OTHER_ID, request, type Harness } from "./harness";
+import { type Harness, harness, OTHER_ID, request } from "./harness";
 
 const PHONE = "11111111-1111-4111-8111-111111111111";
 const LAPTOP = "22222222-2222-4222-8222-222222222222";
@@ -17,15 +17,20 @@ beforeEach(async () => {
 });
 
 const sync = (device: string, profile: unknown) =>
-  worker.fetch(request("/api/profile", {
-    method: "POST",
-    token: "other-token",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ device, epoch: 0, profile }),
-  }), h.env);
+  worker.fetch(
+    request("/api/profile", {
+      method: "POST",
+      token: "other-token",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device, epoch: 0, profile }),
+    }),
+    h.env,
+  );
 
 const stored = (device: string) =>
-  JSON.parse((h.sqlite.prepare("SELECT data FROM profile_shares WHERE device = ?").get(device) as { data: string }).data) as {
+  JSON.parse(
+    (h.sqlite.prepare("SELECT data FROM profile_shares WHERE device = ?").get(device) as { data: string }).data,
+  ) as {
     bests: Record<string, unknown>;
     history: { wpm: number }[];
     dailies: Record<string, unknown>;
@@ -37,7 +42,10 @@ describe("profile sync", () => {
     const response = await sync(PHONE, {
       tests: 3,
       bests: { "time:30:english": best(MAX_RAW_WPM + 1), "time:15:english": best(MAX_RAW_WPM) },
-      history: [{ key: "time:30:english", wpm: 400 }, { key: "time:15:english", wpm: 120 }],
+      history: [
+        { key: "time:30:english", wpm: 400 },
+        { key: "time:15:english", wpm: 120 },
+      ],
       dailies: { "100:english": { wpm: 300, accuracy: 99 }, "101:english": { wpm: 110, accuracy: 99 } },
       days: { "2026-12-01": { words: 50, runs: 2, ms: 60_000, best: 900 } },
     });
@@ -50,7 +58,8 @@ describe("profile sync", () => {
   });
 
   it("holds shares stored before the limit to it when another device reads them", async () => {
-    h.sqlite.prepare("INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, 1)")
+    h.sqlite
+      .prepare("INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, 1)")
       .run(OTHER_ID, LAPTOP, JSON.stringify({ bests: { "time:30:english": best(320), "time:60:english": best(150) } }));
     const response = await worker.fetch(request(`/api/profile?device=${PHONE}`, { token: "other-token" }), h.env);
     const body = (await response.json()) as { profile: { bests: Record<string, { wpm: number }> } };
@@ -58,9 +67,18 @@ describe("profile sync", () => {
   });
 
   it("never serves an old over-the-limit best on the public profile", async () => {
-    h.sqlite.prepare("INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, 1)")
-      .run(OTHER_ID, LAPTOP, JSON.stringify({ bests: { "time:30:english": best(320), "time:60:english": best(150) }, history: [{ key: "time:30:english", wpm: 320 }] }));
-    const body = (await (await worker.fetch(request("/api/u/someone"), h.env)).json()) as { bests: Record<string, unknown>; recent: number[] };
+    h.sqlite.prepare("INSERT INTO profile_shares (user_id, device, data, updated_at) VALUES (?, ?, ?, 1)").run(
+      OTHER_ID,
+      LAPTOP,
+      JSON.stringify({
+        bests: { "time:30:english": best(320), "time:60:english": best(150) },
+        history: [{ key: "time:30:english", wpm: 320 }],
+      }),
+    );
+    const body = (await (await worker.fetch(request("/api/u/someone"), h.env)).json()) as {
+      bests: Record<string, unknown>;
+      recent: number[];
+    };
     expect(Object.keys(body.bests)).toEqual(["time:60:english"]);
     expect(body.recent).toEqual([]);
   });
@@ -77,9 +95,16 @@ describe("withinLimits", () => {
   it("hides a removed best at its speed and above, and only for that setup", () => {
     const profile = emptyProfile();
     profile.bests = { "time:30:english": best(200), "time:60:english": best(200) };
-    profile.history = [{ key: "time:30:english", wpm: 200 }, { key: "time:30:english", wpm: 150 }, { key: "time:60:english", wpm: 200 }];
+    profile.history = [
+      { key: "time:30:english", wpm: 200 },
+      { key: "time:30:english", wpm: 150 },
+      { key: "time:60:english", wpm: 200 },
+    ];
     const limited = withinLimits(profile, [{ record_key: "time:30:english", wpm: 180 }]);
     expect(Object.keys(limited.bests)).toEqual(["time:60:english"]);
-    expect(limited.history).toEqual([{ key: "time:30:english", wpm: 150 }, { key: "time:60:english", wpm: 200 }]);
+    expect(limited.history).toEqual([
+      { key: "time:30:english", wpm: 150 },
+      { key: "time:60:english", wpm: 200 },
+    ]);
   });
 });

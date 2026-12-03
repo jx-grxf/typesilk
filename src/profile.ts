@@ -55,7 +55,24 @@ export type RunReward = {
 };
 
 export function emptyProfile(): Profile {
-  return { xp: 0, tests: 0, totalChars: 0, streakDays: 0, lastDay: null, bests: {}, keys: {}, pairs: {}, history: [], days: {}, dailies: {}, badges: {}, quotes: 0, languages: [], frozen: [], races: { played: 0, won: 0, closest: null } };
+  return {
+    xp: 0,
+    tests: 0,
+    totalChars: 0,
+    streakDays: 0,
+    lastDay: null,
+    bests: {},
+    keys: {},
+    pairs: {},
+    history: [],
+    days: {},
+    dailies: {},
+    badges: {},
+    quotes: 0,
+    languages: [],
+    frozen: [],
+    races: { played: 0, won: 0, closest: null },
+  };
 }
 
 /** Counts a finished race; `marginMs` is how far ahead a win was, null when there was no one to beat. */
@@ -63,7 +80,8 @@ export function recordRace(profile: Profile, won: boolean, marginMs: number | nu
   profile.races.played++;
   if (!won) return;
   profile.races.won++;
-  if (marginMs !== null && (profile.races.closest === null || marginMs < profile.races.closest)) profile.races.closest = marginMs;
+  if (marginMs !== null && (profile.races.closest === null || marginMs < profile.races.closest))
+    profile.races.closest = marginMs;
 }
 
 export function levelOf(xp: number): number {
@@ -118,9 +136,7 @@ export function applyRun(profile: Profile, run: RunResult, today: string, now = 
   const previous = profile.bests[run.key];
   const previousBest = previous?.wpm ?? null;
   const isBest =
-    run.countsForRecord &&
-    run.chars >= MIN_CHARS_FOR_RECORD &&
-    (previousBest === null || run.wpm > previousBest);
+    run.countsForRecord && run.chars >= MIN_CHARS_FOR_RECORD && (previousBest === null || run.wpm > previousBest);
 
   if (isBest) {
     profile.bests[run.key] = { wpm: run.wpm, accuracy: run.accuracy, series: run.series };

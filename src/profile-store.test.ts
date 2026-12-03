@@ -5,12 +5,24 @@ import { ProfileStore } from "./profile-store";
 
 class MemoryStorage implements Storage {
   private items = new Map<string, string>();
-  get length(): number { return this.items.size; }
-  clear(): void { this.items.clear(); }
-  getItem(key: string): string | null { return this.items.get(key) ?? null; }
-  key(index: number): string | null { return [...this.items.keys()][index] ?? null; }
-  removeItem(key: string): void { this.items.delete(key); }
-  setItem(key: string, value: string): void { this.items.set(key, value); }
+  get length(): number {
+    return this.items.size;
+  }
+  clear(): void {
+    this.items.clear();
+  }
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  key(index: number): string | null {
+    return [...this.items.keys()][index] ?? null;
+  }
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+  setItem(key: string, value: string): void {
+    this.items.set(key, value);
+  }
 }
 
 /** The same rules as the worker, without D1. */
@@ -40,7 +52,12 @@ class FakeServer {
 }
 
 function type(store: ProfileStore, runs: number, wpm: number): void {
-  for (let i = 0; i < runs; i++) applyRun(store.profile, { key: "time:30:english::", wpm, accuracy: 100, chars: 100, series: [], countsForRecord: true }, "2026-11-01");
+  for (let i = 0; i < runs; i++)
+    applyRun(
+      store.profile,
+      { key: "time:30:english::", wpm, accuracy: 100, chars: 100, series: [], countsForRecord: true },
+      "2026-11-01",
+    );
   store.save();
 }
 

@@ -26,7 +26,14 @@ export type RaceFinish = {
   place: number | null;
 };
 
-export type RacePlayer = { id: string; name: string; ready: boolean; chars: number; finish: RaceFinish | null; left: boolean };
+export type RacePlayer = {
+  id: string;
+  name: string;
+  ready: boolean;
+  chars: number;
+  finish: RaceFinish | null;
+  left: boolean;
+};
 
 export type RoomState = {
   t: "room";
@@ -55,7 +62,11 @@ export type ClientMessage =
 export type ServerMessage = RoomState | { t: "progress"; id: string; chars: number } | { t: "error"; code: string };
 
 export function raceWords(seed: number, setup: RaceSetup): string[] {
-  return createWordSource(setup.language, { punctuation: false, numbers: false, size: "200" }, mulberry32(seed))(setup.words);
+  return createWordSource(
+    setup.language,
+    { punctuation: false, numbers: false, size: "200" },
+    mulberry32(seed),
+  )(setup.words);
 }
 
 /** The most `correctChars` can reach on these words: every letter plus the space after each word. */
@@ -64,5 +75,7 @@ export const maxChars = (words: string[]): number => words.reduce((sum, word) =>
 export function isRaceSetup(value: unknown): value is RaceSetup {
   if (typeof value !== "object" || value === null) return false;
   const { language, words } = value as Record<string, unknown>;
-  return typeof language === "string" && Object.hasOwn(LANGUAGES, language) && RACE_LENGTHS.includes(words as RaceLength);
+  return (
+    typeof language === "string" && Object.hasOwn(LANGUAGES, language) && RACE_LENGTHS.includes(words as RaceLength)
+  );
 }

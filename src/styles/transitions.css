@@ -1,16 +1,41 @@
 /* View transitions between test and results, and reduced motion for the whole app. */
 
-body:not(.show-results) #hud { view-transition-name: score; }
-body.show-results .hero-number { view-transition-name: score; }
+body:not(.show-results) #hud {
+  view-transition-name: score;
+}
+body.show-results .hero-number {
+  view-transition-name: score;
+}
 ::view-transition-group(score) {
   animation-duration: var(--spring-ms, 500ms);
   animation-timing-function: var(--spring, ease);
 }
-::view-transition-old(root) { animation: var(--fast) ease-in both view-out; }
-::view-transition-new(root) { animation: var(--spring-ms, 500ms) var(--spring, ease) both view-in; }
-@keyframes view-out { to { opacity: 0; transform: translateY(-10px); } }
-@keyframes view-in { from { opacity: 0; transform: translateY(16px); } }
+::view-transition-old(root) {
+  animation: var(--fast) ease-in both view-out;
+}
+::view-transition-new(root) {
+  animation: var(--spring-ms, 500ms) var(--spring, ease) both view-in;
+}
+@keyframes view-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; animation-delay: 0ms !important; transition-delay: 0ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+  }
 }

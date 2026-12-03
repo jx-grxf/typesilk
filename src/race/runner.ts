@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from "../dom";
 import { TypingEngine } from "../engine";
 import { FlowMeter } from "../flow";
-import { BACKSPACE, CLEAR_WORD, RunRecorder, type RunLog } from "../replay";
+import { BACKSPACE, CLEAR_WORD, type RunLog, RunRecorder } from "../replay";
 import type { Settings } from "../settings";
 import { Sound } from "../sound";
 import { Stage } from "../stage";

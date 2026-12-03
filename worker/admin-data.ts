@@ -1,5 +1,5 @@
 import type { SessionUser } from "./auth";
-import { fail, json, sameId, type Env } from "./http";
+import { type Env, fail, json, sameId } from "./http";
 import type { RemovedBest } from "./profile-limits";
 import { forgetPublicProfile, publicStats, shownStats } from "./public";
 import { removeFromRace } from "./race";
@@ -13,19 +13,39 @@ const LIST = 200;
 const PUBLIC_PROFILES = 50;
 const BESTS_SHOWN = 8;
 
-async function log(env: Env, admin: SessionUser, action: string, target: string, detail: Record<string, unknown>): Promise<void> {
+async function log(
+  env: Env,
+  admin: SessionUser,
+  action: string,
+  target: string,
+  detail: Record<string, unknown>,
+): Promise<void> {
   await env.DB.prepare("INSERT INTO admin_log (at, admin_id, action, target, detail) VALUES (?, ?, ?, ?, ?)")
-    .bind(Date.now(), admin.id, action, target, JSON.stringify(detail)).run();
+    .bind(Date.now(), admin.id, action, target, JSON.stringify(detail))
+    .run();
 }
 
-type RoomRow = { code: string; phase: string; round: number; players: string; created_at: number; updated_at: number; expires_at: number };
+type RoomRow = {
+  code: string;
+  phase: string;
+  round: number;
+  players: string;
+  created_at: number;
+  updated_at: number;
+  expires_at: number;
+};
 
 type Owner = { id: string; username: string; display_name: string | null };
 
 // the newest public profiles; the same subquery picks their shares and removed bests, so it is one round trip
-const PUBLIC_OWNERS = "SELECT id FROM users WHERE public_profile = 1 AND username IS NOT NULL ORDER BY created_at DESC LIMIT ?";
+const PUBLIC_OWNERS =
+  "SELECT id FROM users WHERE public_profile = 1 AND username IS NOT NULL ORDER BY created_at DESC LIMIT ?";
 
-function publicProfiles(owners: Owner[], shares: { user_id: string; data: string }[], removed: (RemovedBest & { user_id: string })[]): unknown[] {
+function publicProfiles(
+  owners: Owner[],
+  shares: { user_id: string; data: string }[],
+  removed: (RemovedBest & { user_id: string })[],
+): unknown[] {
   return owners.map((owner) => {
     const stats = shownStats(
       shares.filter((share) => share.user_id === owner.id).map((share) => share.data),
@@ -42,7 +62,19 @@ function publicProfiles(owners: Owner[], shares: { user_id: string; data: string
 /** GET /api/admin/overview: live rooms, accounts, dailies, public profiles, flags, timeouts and the log. */
 export async function readOverview(env: Env): Promise<Response> {
   const now = Date.now();
-  const [rooms, users, dailies, flaggedDailies, raceFlags, deviceTimeouts, removed, history, owners, shares, ownersRemoved] = await env.DB.batch([
+  const [
+    rooms,
+    users,
+    dailies,
+    flaggedDailies,
+    raceFlags,
+    deviceTimeouts,
+    removed,
+    history,
+    owners,
+    shares,
+    ownersRemoved,
+  ] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM race_rooms WHERE expires_at > ? ORDER BY updated_at DESC LIMIT ?").bind(now, LIST),
     env.DB.prepare(
       `SELECT users.id, users.username, users.display_name, users.created_at, users.timeout_until, users.banned_at, users.public_profile,
@@ -62,15 +94,25 @@ export async function readOverview(env: Env): Promise<Response> {
        ORDER BY daily_runs.created_at DESC LIMIT ?`,
     ).bind(LIST),
     env.DB.prepare("SELECT * FROM race_flags ORDER BY created_at DESC LIMIT ?").bind(LIST),
-    env.DB.prepare("SELECT device_hash, until, created_at FROM device_timeouts WHERE until > ? ORDER BY until").bind(now),
+    env.DB.prepare("SELECT device_hash, until, created_at FROM device_timeouts WHERE until > ? ORDER BY until").bind(
+      now,
+    ),
     env.DB.prepare(
       `SELECT removed_bests.user_id, users.username, removed_bests.record_key, removed_bests.wpm, removed_bests.removed_at
        FROM removed_bests LEFT JOIN users ON users.id = removed_bests.user_id ORDER BY removed_at DESC LIMIT ?`,
     ).bind(LIST),
-    env.DB.prepare("SELECT id, at, admin_id, action, target, detail FROM admin_log ORDER BY id DESC LIMIT ?").bind(LIST),
-    env.DB.prepare(`SELECT id, username, display_name FROM users WHERE id IN (${PUBLIC_OWNERS}) ORDER BY created_at DESC`).bind(PUBLIC_PROFILES),
-    env.DB.prepare(`SELECT user_id, data FROM profile_shares WHERE user_id IN (${PUBLIC_OWNERS})`).bind(PUBLIC_PROFILES),
-    env.DB.prepare(`SELECT user_id, record_key, wpm FROM removed_bests WHERE user_id IN (${PUBLIC_OWNERS})`).bind(PUBLIC_PROFILES),
+    env.DB.prepare("SELECT id, at, admin_id, action, target, detail FROM admin_log ORDER BY id DESC LIMIT ?").bind(
+      LIST,
+    ),
+    env.DB.prepare(
+      `SELECT id, username, display_name FROM users WHERE id IN (${PUBLIC_OWNERS}) ORDER BY created_at DESC`,
+    ).bind(PUBLIC_PROFILES),
+    env.DB.prepare(`SELECT user_id, data FROM profile_shares WHERE user_id IN (${PUBLIC_OWNERS})`).bind(
+      PUBLIC_PROFILES,
+    ),
+    env.DB.prepare(`SELECT user_id, record_key, wpm FROM removed_bests WHERE user_id IN (${PUBLIC_OWNERS})`).bind(
+      PUBLIC_PROFILES,
+    ),
   ]);
   const liveRooms = (rooms!.results as RoomRow[]).map((row) => ({
     code: row.code,
@@ -116,9 +158,9 @@ export const timeoutAction: AdminAction = async (_request, env, admin, body) => 
       until === null
         ? env.DB.prepare("DELETE FROM device_timeouts WHERE device_hash = ?").bind(target)
         : env.DB.prepare(
-          `INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)
+            `INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)
            ON CONFLICT (device_hash) DO UPDATE SET until = excluded.until`,
-        ).bind(target, until, now),
+          ).bind(target, until, now),
     ]);
   }
   await log(env, admin, hours === 0 ? "lift_timeout" : "timeout", `${kind}:${target}`, { hours });
@@ -140,11 +182,15 @@ export const dailyFlagAction: AdminAction = async (request, env, admin, body) =>
   const parsed = check(dailyFlagBody, body);
   if (!parsed.ok) return parsed.response;
   const { user, daily, language, flagged } = parsed.data;
-  const result = await env.DB.prepare("UPDATE daily_runs SET flagged = ? WHERE user_id = ? AND daily = ? AND language = ?")
-    .bind(flagged ? 1 : 0, user, daily, language).run();
+  const result = await env.DB.prepare(
+    "UPDATE daily_runs SET flagged = ? WHERE user_id = ? AND daily = ? AND language = ?",
+  )
+    .bind(flagged ? 1 : 0, user, daily, language)
+    .run();
   if (!result.meta.changes) return fail("not_found", 404);
   // the board sits in the edge cache for half a minute; this makes the change show at once
-  if (typeof caches !== "undefined") await caches.default.delete(new Request(new URL(`/api/daily/${daily}/${language}`, request.url)));
+  if (typeof caches !== "undefined")
+    await caches.default.delete(new Request(new URL(`/api/daily/${daily}/${language}`, request.url)));
   await log(env, admin, flagged ? "flag_daily" : "unflag_daily", `user:${user}`, { daily, language });
   return json({ ok: true });
 };
@@ -154,7 +200,9 @@ export const removeBestAction: AdminAction = async (request, env, admin, body) =
   const parsed = check(removeBestBody, body);
   if (!parsed.ok) return parsed.response;
   const { user, key } = parsed.data;
-  const owner = await env.DB.prepare("SELECT username FROM users WHERE id = ?").bind(user).first<{ username: string | null }>();
+  const owner = await env.DB.prepare("SELECT username FROM users WHERE id = ?")
+    .bind(user)
+    .first<{ username: string | null }>();
   const bests = owner ? (await publicStats(env.DB, user)).bests : {};
   // a plain object answers "constructor" too, and that would be no best at all
   const best = Object.hasOwn(bests, key) ? bests[key] : undefined;
@@ -162,7 +210,9 @@ export const removeBestAction: AdminAction = async (request, env, admin, body) =
   await env.DB.prepare(
     `INSERT INTO removed_bests (user_id, record_key, wpm, removed_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (user_id, record_key) DO UPDATE SET wpm = MIN(removed_bests.wpm, excluded.wpm), removed_at = excluded.removed_at`,
-  ).bind(user, key, best.wpm, Date.now()).run();
+  )
+    .bind(user, key, best.wpm, Date.now())
+    .run();
   await forgetPublicProfile(request, owner.username);
   await log(env, admin, "remove_best", `user:${user}`, { key, wpm: best.wpm });
   return json({ ok: true });

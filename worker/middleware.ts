@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { adminPage, handleAdminApi, isAdminApi, isAdminPage } from "./admin";
 import { currentUser, type SessionUser } from "./auth";
-import { clientKey, fail, type Env } from "./http";
+import { clientKey, type Env, fail } from "./http";
 
 export type AppEnv = { Bindings: Env; Variables: { user: SessionUser } };
 export type AppContext = Context<AppEnv>;

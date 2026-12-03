@@ -1,8 +1,8 @@
-import { summary, yearGrid, type Cell, type Days } from "./activity";
+import { type Cell, type Days, summary, yearGrid } from "./activity";
 import { BADGES, badgeCard, medal, RARITIES, showcase } from "./badges";
 import { renderHeatmap } from "./heatmap";
-import { buildChart } from "./results";
 import { levelOf, type Profile } from "./profile";
+import { buildChart } from "./results";
 import type { Language } from "./words";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -17,7 +17,10 @@ const number = new Intl.NumberFormat("en-GB");
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short" });
 
-function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>): SVGElementTagNameMap[K] {
+function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
   const node = document.createElementNS(SVG, tag);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
   return node;
@@ -45,7 +48,11 @@ export function renderActivity(days: Days): HTMLElement {
 
   const width = LEFT + weeks.length * STEP;
   const height = TOP + 7 * STEP;
-  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": `${words} words typed on ${active} days in the last year` });
+  const root = svg("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    role: "img",
+    "aria-label": `${words} words typed on ${active} days in the last year`,
+  });
   WEEKDAYS.forEach((label, row) => {
     if (!label) return;
     const text = svg("text", { x: 0, y: TOP + row * STEP + CELL - 2, class: "axis" });
@@ -63,8 +70,13 @@ export function renderActivity(days: Days): HTMLElement {
     for (const cell of week) {
       const row = (cell.date.getDay() + 6) % 7;
       const rect = svg("rect", {
-        x: LEFT + column * STEP, y: TOP + row * STEP, width: CELL, height: CELL, rx: 2,
-        class: `day l${cell.level}`, "data-i": cells.length,
+        x: LEFT + column * STEP,
+        y: TOP + row * STEP,
+        width: CELL,
+        height: CELL,
+        rx: 2,
+        class: `day l${cell.level}`,
+        "data-i": cells.length,
       });
       rect.style.animationDelay = `${column * 9}ms`;
       cells.push(cell);
@@ -98,7 +110,8 @@ export function renderActivity(days: Days): HTMLElement {
 
   const legend = document.createElement("div");
   legend.className = "board-legend";
-  legend.innerHTML = '<span>less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>more</span>';
+  legend.innerHTML =
+    '<span>less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>more</span>';
   figure.append(head, board, legend);
   return figure;
 }
@@ -135,7 +148,8 @@ function records(profile: Profile): HTMLElement {
   return section;
 }
 
-const FLAME = '<svg class="flame" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg>';
+const FLAME =
+  '<svg class="flame" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg>';
 
 function figure(label: string, value: string, note = ""): string {
   return `<div class="figure"><dt>${label}</dt><dd>${value}</dd>${note ? `<small>${note}</small>` : ""}</div>`;
@@ -199,15 +213,25 @@ export function renderProfile(root: HTMLElement, profile: Profile, language: Lan
   back.className = "again";
   back.innerHTML = "<kbd>esc</kbd> back to typing";
   const speeds = profile.history.slice(-60).map((run) => run.wpm);
-  const progress = speeds.length >= 3
-    ? buildChart(speeds, {
-      title: "Speed over your last runs",
-      description: "Words per minute of each recent run, oldest first",
-      tick: (i) => `#${i + 1}`,
-      point: (i) => `run ${i + 1}`,
-    })
-    : null;
-  const parts = [backTop, head, renderActivity(profile.days), ...(progress ? [progress] : []), badges, records(profile), renderHeatmap(profile.keys, language), back];
+  const progress =
+    speeds.length >= 3
+      ? buildChart(speeds, {
+          title: "Speed over your last runs",
+          description: "Words per minute of each recent run, oldest first",
+          tick: (i) => `#${i + 1}`,
+          point: (i) => `run ${i + 1}`,
+        })
+      : null;
+  const parts = [
+    backTop,
+    head,
+    renderActivity(profile.days),
+    ...(progress ? [progress] : []),
+    badges,
+    records(profile),
+    renderHeatmap(profile.keys, language),
+    back,
+  ];
   parts.forEach((part, i) => {
     part.classList.add("rise");
     part.style.animationDelay = `${i * 60}ms`;

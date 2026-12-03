@@ -1,6 +1,9 @@
 /* Text pages and the subpages (/daily, /race, /u, the 404): reset, header, footer and prose. */
 
-* { box-sizing: border-box; margin: 0; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
 
 body {
   background: var(--bg);
@@ -13,10 +16,23 @@ body {
   padding: 0 var(--edge);
 }
 
-a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 0.18em; transition: text-decoration-color var(--fast) ease; }
-a:hover { text-decoration-color: var(--accent); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-kbd { font: inherit; font-style: italic; }
+a {
+  color: inherit;
+  text-decoration-color: var(--dim);
+  text-underline-offset: 0.18em;
+  transition: text-decoration-color var(--fast) ease;
+}
+a:hover {
+  text-decoration-color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+kbd {
+  font: inherit;
+  font-style: italic;
+}
 
 .page-head,
 .page-foot {
@@ -38,7 +54,10 @@ kbd { font: inherit; font-style: italic; }
 }
 
 .page-head nav,
-.page-foot nav { display: flex; gap: var(--space-2); }
+.page-foot nav {
+  display: flex;
+  gap: var(--space-2);
+}
 
 .page-body {
   max-width: 40rem;
@@ -89,10 +108,16 @@ h3 {
 }
 
 section p + p,
-section ul { margin-top: var(--space-2); }
+section ul {
+  margin-top: var(--space-2);
+}
 
-section ul { padding-left: 1.1em; }
-section li + li { margin-top: var(--space-1); }
+section ul {
+  padding-left: 1.1em;
+}
+section li + li {
+  margin-top: var(--space-1);
+}
 
 .modes div {
   display: grid;
@@ -102,14 +127,31 @@ section li + li { margin-top: var(--space-1); }
   border-bottom: var(--hairline);
 }
 
-.modes div:last-child { border-bottom: 0; }
-.modes dt { font-style: italic; color: var(--muted); }
-.modes dd { margin: 0; }
+.modes div:last-child {
+  border-bottom: 0;
+}
+.modes dt {
+  font-style: italic;
+  color: var(--muted);
+}
+.modes dd {
+  margin: 0;
+}
 
-.page-foot { margin-top: var(--space-4); border-top: var(--hairline); }
+.page-foot {
+  margin-top: var(--space-4);
+  border-top: var(--hairline);
+}
 
-.keyprint { display: block; width: 100%; height: 100%; fill: currentColor; }
+.keyprint {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  a { transition: none; }
+  a {
+    transition: none;
+  }
 }

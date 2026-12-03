@@ -25,7 +25,11 @@ export function onAccountDeleted(task: () => void): void {
   afterDelete = task;
 }
 
-async function post(path: string, body: unknown = {}, method = "POST"): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
+async function post(
+  path: string,
+  body: unknown = {},
+  method = "POST",
+): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const response = await fetch(path, {
     method,
     headers: { "Content-Type": "application/json" },

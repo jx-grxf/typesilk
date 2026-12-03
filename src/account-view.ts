@@ -60,7 +60,11 @@ export function trapDialogFocus(event: KeyboardEvent): void {
   }
 }
 
-function text<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, content: string): HTMLElementTagNameMap[K] {
+function text<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  content: string,
+): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
   node.textContent = content;
@@ -108,7 +112,12 @@ export function openSignIn(message = "Sign in to rank on the daily and see your 
   );
 }
 
-function field(label: string, name: string, value: string, note: string): { row: HTMLElement; input: HTMLInputElement } {
+function field(
+  label: string,
+  name: string,
+  value: string,
+  note: string,
+): { row: HTMLElement; input: HTMLInputElement } {
   const row = text("label", "account-field", "");
   const input = document.createElement("input");
   input.name = name;
@@ -131,7 +140,11 @@ export function openNames(suggested = ""): void {
   const username = field(
     "Username",
     "board-address",
-    user.username ?? suggested.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20),
+    user.username ??
+      suggested
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 20),
     locked ? "Your address on the board. It stays as it is." : "Your address on the board. You can't change it later.",
   );
   username.input.disabled = locked;
@@ -143,7 +156,13 @@ export function openNames(suggested = ""): void {
   const foot = document.createElement("div");
   foot.className = "account-foot";
   foot.append(closeButton("not now"), submit);
-  form.append(text("h2", "account-title", locked ? "Your name" : "Pick a name"), username.row, display.row, error, foot);
+  form.append(
+    text("h2", "account-title", locked ? "Your name" : "Pick a name"),
+    username.row,
+    display.row,
+    error,
+    foot,
+  );
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     submit.disabled = true;
@@ -197,7 +216,11 @@ export function openDeleteAccount(): void {
     });
   });
   foot.append(closeButton("keep it"), remove);
-  const note = text("p", "account-note", "This removes your account, your ranked runs and the stats synced to it. This browser keeps the runs typed here.");
+  const note = text(
+    "p",
+    "account-note",
+    "This removes your account, your ranked runs and the stats synced to it. This browser keeps the runs typed here.",
+  );
   showDialog(text("h2", "account-title", "Delete your account?"), note, foot);
 }
 
@@ -214,13 +237,22 @@ const publicUrl = (username: string): string => `${location.origin}/u/${username
 function shareButton(username: string): HTMLButtonElement {
   const button = linkButton("share", () => {
     const url = publicUrl(username);
-    const shared = typeof navigator.share === "function"
-      ? navigator.share({ title: `${username} on typesilk`, url }).then(() => "share")
-      : navigator.clipboard.writeText(url).then(() => "link copied");
+    const shared =
+      typeof navigator.share === "function"
+        ? navigator.share({ title: `${username} on typesilk`, url }).then(() => "share")
+        : navigator.clipboard.writeText(url).then(() => "link copied");
     void shared
-      .then((label) => { button.textContent = label; })
-      .catch(() => { button.textContent = "share"; })
-      .finally(() => setTimeout(() => { button.textContent = "share"; }, 1600));
+      .then((label) => {
+        button.textContent = label;
+      })
+      .catch(() => {
+        button.textContent = "share";
+      })
+      .finally(() =>
+        setTimeout(() => {
+          button.textContent = "share";
+        }, 1600),
+      );
   });
   return button;
 }
@@ -289,11 +321,17 @@ export function showDailyRank(results: HTMLElement, daily: number, language: Lan
       line.remove();
       return;
     }
-    line.append(linkButton("Sign in", () => openSignIn()), " before your next daily to rank on the board.");
+    line.append(
+      linkButton("Sign in", () => openSignIn()),
+      " before your next daily to rank on the board.",
+    );
     return;
   }
   if (!user.username) {
-    line.append(linkButton("Pick a name", () => openNames()), " before your next daily to rank on the board.");
+    line.append(
+      linkButton("Pick a name", () => openNames()),
+      " before your next daily to rank on the board.",
+    );
     return;
   }
   line.textContent = "Checking your run…";
@@ -307,7 +345,9 @@ export function showDailyRank(results: HTMLElement, daily: number, language: Lan
       return;
     }
     const place = `#${rank.rank} of ${rank.total}`;
-    line.textContent = rank.first ? `You're ${place} on this daily. ` : `Your first try stands at ${place}, ${Math.round(rank.wpm)} wpm. `;
+    line.textContent = rank.first
+      ? `You're ${place} on this daily. `
+      : `Your first try stands at ${place}, ${Math.round(rank.wpm)} wpm. `;
     line.append(boardLink());
   });
 }

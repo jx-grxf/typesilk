@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import english from "../public/words/english.txt?raw";
-import { dailyNumber, dailyWords, DAILY_WORDS } from "./daily";
+import { DAILY_WORDS, dailyNumber, dailyWords } from "./daily";
 import { registerWords } from "./words";
 
 registerWords("english", english.split("\n").filter(Boolean));

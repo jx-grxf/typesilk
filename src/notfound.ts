@@ -34,7 +34,14 @@ function typeLetter(index: number): void {
 }
 
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  caret.before(...shown.map((letter) => Object.assign(document.createElement("span"), { textContent: letter.char, className: letter.wrong ? "nf-wrong" : "" })));
+  caret.before(
+    ...shown.map((letter) =>
+      Object.assign(document.createElement("span"), {
+        textContent: letter.char,
+        className: letter.wrong ? "nf-wrong" : "",
+      }),
+    ),
+  );
 } else {
   typeLetter(0);
 }
@@ -50,7 +57,8 @@ if (route) {
 
 addEventListener("keydown", (event) => {
   // tab only leaves from the page itself, so keyboard users can still reach a focused link
-  if (document.activeElement !== document.body || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (document.activeElement !== document.body || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+    return;
   if (event.key === "Tab") {
     event.preventDefault();
     location.href = "/";

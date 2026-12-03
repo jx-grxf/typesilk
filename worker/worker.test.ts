@@ -8,9 +8,12 @@ describe("validUsername", () => {
     expect(validUsername(" Jx_Grxf-1 ")).toBe("jx_grxf-1");
   });
 
-  it.each(["ab", "a".repeat(21), "with space", "émile", "admin", "typesilk", "h1tler", 42, null])("rejects %s", (name) => {
-    expect(validUsername(name)).toBeNull();
-  });
+  it.each(["ab", "a".repeat(21), "with space", "émile", "admin", "typesilk", "h1tler", 42, null])(
+    "rejects %s",
+    (name) => {
+      expect(validUsername(name)).toBeNull();
+    },
+  );
 });
 
 describe("validDisplayName", () => {
@@ -26,11 +29,37 @@ describe("validDisplayName", () => {
 });
 
 describe("isBlocked", () => {
-  it.each(["hitler", "h1tler", "goebbels88", "nazi", "n4zi_fan", "fuck", "fvck", "shit-head", "arschloch", "4rschl0ch", "fils de pute", "hijo de puta", "cabron"])("blocks %s", (name) => {
+  it.each([
+    "hitler",
+    "h1tler",
+    "goebbels88",
+    "nazi",
+    "n4zi_fan",
+    "fuck",
+    "fvck",
+    "shit-head",
+    "arschloch",
+    "4rschl0ch",
+    "fils de pute",
+    "hijo de puta",
+    "cabron",
+  ])("blocks %s", (name) => {
     expect(isBlocked(name)).toBe(true);
   });
 
-  it.each(["analyse", "assassin", "scunthorpe", "hans", "mitte", "johannes", "jx-grxf", "fast-typer", "Jürgen Müller", "basement", "peacock"])("allows %s", (name) => {
+  it.each([
+    "analyse",
+    "assassin",
+    "scunthorpe",
+    "hans",
+    "mitte",
+    "johannes",
+    "jx-grxf",
+    "fast-typer",
+    "Jürgen Müller",
+    "basement",
+    "peacock",
+  ])("allows %s", (name) => {
     expect(isBlocked(name)).toBe(false);
   });
 });
@@ -58,7 +87,8 @@ describe("tickets", () => {
 });
 
 describe("clientKey", () => {
-  const key = (ip?: string) => clientKey(new Request("https://typesilk.com/api/me", ip ? { headers: { "CF-Connecting-IP": ip } } : {}));
+  const key = (ip?: string) =>
+    clientKey(new Request("https://typesilk.com/api/me", ip ? { headers: { "CF-Connecting-IP": ip } } : {}));
 
   it("keeps IPv4 addresses as they are", () => {
     expect(key("203.0.113.7")).toBe("203.0.113.7");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { keyHeat } from "./heatmap";
-import { recordKey, type KeyStats } from "./training";
+import { type KeyStats, recordKey } from "./training";
 
 function hits(stats: KeyStats, key: string, ok: number, bad: number): void {
   for (let i = 0; i < ok; i++) recordKey(stats, key, true, 120);
@@ -23,7 +23,9 @@ describe("keyHeat", () => {
     const stats: KeyStats = {};
     hits(stats, "é", 4, 2);
     hits(stats, "e", 4, 0);
-    const e = keyHeat(stats, "spanish").flat().find((k) => k.key === "e")!;
+    const e = keyHeat(stats, "spanish")
+      .flat()
+      .find((k) => k.key === "e")!;
     expect(e.samples).toBe(10);
   });
 

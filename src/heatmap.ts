@@ -37,18 +37,20 @@ export function keyHeat(stats: KeyStats, language: Language): KeyHeat[][] {
     .map((s) => s.misses / (s.hits + s.misses));
   // scaled to the worst key, so the map shows where you slip even when you rarely do
   const worst = Math.max(...rates, 0.02);
-  return rows.map((row) => [...row].map((key) => {
-    const s = merged.get(key);
-    const samples = s ? s.hits + s.misses : 0;
-    const missRate = s && samples > 0 ? s.misses / samples : 0;
-    return {
-      key,
-      samples,
-      missRate,
-      ms: s && s.timed > 0 ? s.time / s.timed : null,
-      heat: samples >= MIN_SAMPLES ? Math.min(missRate / worst, 1) : 0,
-    };
-  }));
+  return rows.map((row) =>
+    [...row].map((key) => {
+      const s = merged.get(key);
+      const samples = s ? s.hits + s.misses : 0;
+      const missRate = s && samples > 0 ? s.misses / samples : 0;
+      return {
+        key,
+        samples,
+        missRate,
+        ms: s && s.timed > 0 ? s.time / s.timed : null,
+        heat: samples >= MIN_SAMPLES ? Math.min(missRate / worst, 1) : 0,
+      };
+    }),
+  );
 }
 
 export function renderHeatmap(stats: KeyStats, language: Language): HTMLElement {
@@ -83,10 +85,14 @@ export function renderHeatmap(stats: KeyStats, language: Language): HTMLElement 
     }
     board.append(line);
   });
-  board.setAttribute("aria-label", described.length > 0 ? `Missed keys: ${described.join(", ")}` : "No missed keys yet");
+  board.setAttribute(
+    "aria-label",
+    described.length > 0 ? `Missed keys: ${described.join(", ")}` : "No missed keys yet",
+  );
   const legend = document.createElement("div");
   legend.className = "board-legend";
-  legend.innerHTML = '<span>fewer</span><i style="--heat:0"></i><i style="--heat:.33"></i><i style="--heat:.66"></i><i style="--heat:1"></i><span>more</span>';
+  legend.innerHTML =
+    '<span>fewer</span><i style="--heat:0"></i><i style="--heat:.33"></i><i style="--heat:.66"></i><i style="--heat:1"></i><span>more</span>';
   figure.append(caption, board, legend);
   return figure;
 }

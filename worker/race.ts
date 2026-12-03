@@ -1,6 +1,6 @@
 import { CODE_ALPHABET, CODE_LENGTH, RACE_CODE } from "../src/race-protocol";
 import { sessionAccount, timedOut } from "./auth";
-import { fail, json, type Env } from "./http";
+import { type Env, fail, json } from "./http";
 import { validDisplayName } from "./names";
 import { deviceCookie, deviceTimedOut, raceDevice } from "./timeouts";
 
@@ -46,11 +46,20 @@ export async function joinRace(request: Request, env: Env, url: URL, code: strin
   if (!name) return fail("bad_name", 400);
   // display names can carry non-ASCII letters, which HTTP headers reject unless encoded
   const forward = new Request("https://race/join", {
-    headers: { Upgrade: "websocket", "X-Race-Name": encodeURIComponent(name), "X-Race-Device": device.hash, "X-Race-User": user?.id ?? "" },
+    headers: {
+      Upgrade: "websocket",
+      "X-Race-Name": encodeURIComponent(name),
+      "X-Race-Device": device.hash,
+      "X-Race-User": user?.id ?? "",
+    },
   });
   const response = await roomOf(env, code).fetch(forward);
   if (!device.fresh || response.status !== 101) return response;
-  return new Response(null, { status: 101, webSocket: response.webSocket, headers: { "Set-Cookie": deviceCookie(device) } });
+  return new Response(null, {
+    status: 101,
+    webSocket: response.webSocket,
+    headers: { "Set-Cookie": deviceCookie(device) },
+  });
 }
 
 /** Admin only: removes a player from a live room, the same way the host can. */

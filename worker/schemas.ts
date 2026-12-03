@@ -16,18 +16,23 @@ export const MAX_DAILY_KEYS = 8000;
 export const MAX_RACE_KEYS = 8000;
 export const MAX_RACE_GAP_MS = 60_000;
 
-export const languageSchema = z.custom<Language>((value) => typeof value === "string" && Object.hasOwn(LANGUAGES, value));
+export const languageSchema = z.custom<Language>(
+  (value) => typeof value === "string" && Object.hasOwn(LANGUAGES, value),
+);
 export const userIdSchema = z.string().regex(UUID);
 export const deviceIdSchema = z.string().regex(UUID);
 const integer = z.number().refine(Number.isInteger);
 
 /** POST /api/me. The username rules depend on the account, so the handler checks those. */
 export const namesBody = z.object({
-  displayName: z.unknown().optional().transform((value, ctx) => {
-    const name = validDisplayName(value);
-    if (!name) ctx.addIssue({ code: "custom", message: "bad_display_name" });
-    return name ?? "";
-  }),
+  displayName: z
+    .unknown()
+    .optional()
+    .transform((value, ctx) => {
+      const name = validDisplayName(value);
+      if (!name) ctx.addIssue({ code: "custom", message: "bad_display_name" });
+      return name ?? "";
+    }),
   username: z.unknown().optional(),
 });
 
@@ -38,12 +43,19 @@ export const publicBody = z.object({ public: z.boolean() });
 export const ticketBody = z.object({ language: languageSchema, daily: integer });
 
 /** POST /api/daily/runs, first pass: the ticket is checked before the log, so a bad ticket answers bad_ticket. */
-export const runBody = z.object({ ticket: z.unknown().optional(), keys: z.unknown().optional(), gaps: z.unknown().optional() });
+export const runBody = z.object({
+  ticket: z.unknown().optional(),
+  keys: z.unknown().optional(),
+  gaps: z.unknown().optional(),
+});
 
 /** The daily's key log. A longer "key" would type several letters for the price of one and dodge the accuracy count. */
 export const dailyLog = z
   .object({
-    keys: z.array(z.string().refine((key) => key.length === 1 || key === CLEAR_WORD)).min(1).max(MAX_DAILY_KEYS),
+    keys: z
+      .array(z.string().refine((key) => key.length === 1 || key === CLEAR_WORD))
+      .min(1)
+      .max(MAX_DAILY_KEYS),
     gaps: z.array(z.number().nonnegative()),
   })
   .refine((log) => log.keys.length === log.gaps.length);

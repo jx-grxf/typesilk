@@ -20,7 +20,10 @@ export class TypingEngine {
   private committedChars = 0;
 
   /** In free mode there is no target text: whatever you type becomes the word. */
-  constructor(words: string[], readonly free = false) {
+  constructor(
+    words: string[],
+    readonly free = false,
+  ) {
     this.words = free ? [""] : [...words];
   }
 

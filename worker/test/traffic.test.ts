@@ -2,15 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAccessKeys } from "../access";
 import worker from "../index";
 import { groupByClient, readTraffic } from "../traffic";
-import { accessKeys, harness, request, signJwt, stubFetch, type Harness } from "./harness";
+import { accessKeys, type Harness, harness, request, signJwt, stubFetch } from "./harness";
 
 const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 
 const zone = {
   minutes: [
-    { count: 5, dimensions: { clientIP: "203.0.113.7", clientCountryName: "AT", datetimeMinute: "2026-12-03T08:10:00Z" } },
-    { count: 3, dimensions: { clientIP: "203.0.113.7", clientCountryName: "AT", datetimeMinute: "2026-12-03T07:00:00Z" } },
-    { count: 1, dimensions: { clientIP: "2001:db8::1", clientCountryName: "DE", datetimeMinute: "2026-12-03T08:00:00Z" } },
+    {
+      count: 5,
+      dimensions: { clientIP: "203.0.113.7", clientCountryName: "AT", datetimeMinute: "2026-12-03T08:10:00Z" },
+    },
+    {
+      count: 3,
+      dimensions: { clientIP: "203.0.113.7", clientCountryName: "AT", datetimeMinute: "2026-12-03T07:00:00Z" },
+    },
+    {
+      count: 1,
+      dimensions: { clientIP: "2001:db8::1", clientCountryName: "DE", datetimeMinute: "2026-12-03T08:00:00Z" },
+    },
   ],
   agents: [{ count: 8, dimensions: { clientIP: "203.0.113.7", userAgent: "curl/8.0" } }],
   statuses: [
@@ -64,7 +73,10 @@ describe("traffic", () => {
       last: "2026-12-03T08:10:00Z",
       agents: [{ agent: "curl/8.0", requests: 8 }],
       statuses: { 200: 6, 429: 2 },
-      paths: [{ path: "/race/ABCDEF", requests: 4 }, { path: "/api/u/someone", requests: 3 }],
+      paths: [
+        { path: "/race/ABCDEF", requests: 4 },
+        { path: "/api/u/someone", requests: 3 },
+      ],
     });
     expect(body.clients[1]).toMatchObject({ ip: "2001:db8::1", requests: 1, agents: [], paths: [] });
     expect(JSON.stringify(body)).not.toContain("secret");
@@ -80,7 +92,11 @@ describe("traffic", () => {
     expect(sent.method).toBe("POST");
     expect(sent.headers.get("Authorization")).toBe("Bearer analytics-token");
     const { variables } = (await sent.json()) as { variables: Record<string, string> };
-    expect(variables).toEqual({ zone: h.env.CF_ZONE_ID, since: "2026-12-02T09:00:00.000Z", until: "2026-12-03T09:00:00.000Z" });
+    expect(variables).toEqual({
+      zone: h.env.CF_ZONE_ID,
+      since: "2026-12-02T09:00:00.000Z",
+      until: "2026-12-03T09:00:00.000Z",
+    });
   });
 
   it.each([
@@ -106,14 +122,24 @@ describe("traffic", () => {
   });
 
   it("answers a 502 when the API can't be reached or answers garbage", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("network"); }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network");
+      }),
+    );
     expect((await readTraffic(h.env)).status).toBe(502);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 500 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>", { status: 500 })),
+    );
     expect((await readTraffic(h.env)).status).toBe(502);
   });
 
   it("caps long user agents", () => {
-    const [client] = groupByClient({ agents: [{ count: 1, dimensions: { clientIP: "x", userAgent: "a".repeat(1000) } }] });
+    const [client] = groupByClient({
+      agents: [{ count: 1, dimensions: { clientIP: "x", userAgent: "a".repeat(1000) } }],
+    });
     expect(client!.agents[0]!.agent).toHaveLength(301);
   });
 });

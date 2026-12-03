@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { BACKSPACE, CLEAR_WORD } from "../../src/replay";
-import { check, dailyFlagBody, dailyLog, kickBody, namesBody, parseBody, profileBody, raceLog, runBody, ticketBody, timeoutBody } from "../schemas";
+import {
+  check,
+  dailyFlagBody,
+  dailyLog,
+  kickBody,
+  namesBody,
+  parseBody,
+  profileBody,
+  raceLog,
+  runBody,
+  ticketBody,
+  timeoutBody,
+} from "../schemas";
 
 const USER = "11111111-2222-4333-8444-555555555555";
 
@@ -10,7 +22,10 @@ async function errorOf(result: ReturnType<typeof check>): Promise<string | null>
 
 describe("schemas", () => {
   it("names the field that failed with its own code", async () => {
-    expect(check(namesBody, { displayName: "Hans Huber" })).toMatchObject({ ok: true, data: { displayName: "Hans Huber" } });
+    expect(check(namesBody, { displayName: "Hans Huber" })).toMatchObject({
+      ok: true,
+      data: { displayName: "Hans Huber" },
+    });
     expect(await errorOf(check(namesBody, {}))).toBe("bad_display_name");
     expect(await errorOf(check(namesBody, { displayName: "  " }))).toBe("bad_display_name");
   });

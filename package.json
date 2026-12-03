@@ -8,10 +8,15 @@
     "build": "tsc --noEmit && tsc -p worker --noEmit && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "biome check .",
+    "format": "biome format --write .",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@cloudflare/workers-types": "5.20261030.1",
+    "@playwright/test": "1.65.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vitest": "^4.1.12",
