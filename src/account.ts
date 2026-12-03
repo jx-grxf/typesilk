@@ -1,16 +1,29 @@
+import { RANKED_ATTEMPTS, type RankedSetup, setupId } from "./ranked";
 import type { RunLog } from "./replay";
 import type { Language } from "./words";
 
 export type Account = { id: string; username: string | null; displayName: string | null; publicProfile: boolean };
 export type Provider = "github" | "google";
 export type DailyRank = { wpm: number; accuracy: number; rank: number; total: number; first: boolean; hidden: boolean };
+/** Where a run lands among everyone's verified runs on its setup. Null while the setup has too few. */
+export type Percentile = { topPercent: number; total: number };
+export type RankedOutcome = Percentile & { personalBest: boolean; boardRank: number | null };
+/** The ticket's words for one test: `attempt` picks them from the ticket's seed. */
+export type RankedAttempt = { setup: RankedSetup; ticket: string; seed: number; attempt: number };
+type RankedTicket = { ticket: string; seed: number; issuedAt: number; used: number };
 
 export const PROVIDER_NAMES: Record<Provider, string> = { github: "GitHub", google: "Google" };
 
 let account: Account | null = null;
 let providers: Provider[] = [];
 const tickets = new Map<string, Promise<string | null>>();
+const rankedTickets = new Map<string, Promise<RankedTicket | null>>();
+const readyTickets = new Map<string, RankedTicket>();
 let beforeSignOut: () => Promise<void> = async () => {};
+let markLoaded: () => void = () => {};
+const loaded = new Promise<void>((resolve) => {
+  markLoaded = resolve;
+});
 let afterDelete: () => void = () => {};
 
 export const currentAccount = (): Account | null => account;
@@ -44,6 +57,14 @@ async function post(
  */
 export async function loadAccount(): Promise<boolean> {
   try {
+    return await fetchAccount();
+  } finally {
+    markLoaded();
+  }
+}
+
+async function fetchAccount(): Promise<boolean> {
+  try {
     const response = await fetch("/api/me");
     if (!response.ok) return false;
     const me = (await response.json()) as { user: Account | null; providers: Provider[] };
@@ -62,7 +83,7 @@ export async function saveNames(username: string, displayName: string): Promise<
     const { ok, data } = await post("/api/me", { username, displayName });
     if (!ok) return String(data.error);
     account = data.user as Account;
-    tickets.clear();
+    forgetTickets();
     return null;
   } catch {
     return "offline";
@@ -85,7 +106,7 @@ export async function signOut(): Promise<void> {
   await beforeSignOut().catch(() => {});
   await post("/api/logout");
   account = null;
-  tickets.clear();
+  forgetTickets();
 }
 
 export async function deleteAccount(): Promise<boolean> {
@@ -94,7 +115,7 @@ export async function deleteAccount(): Promise<boolean> {
   const gone = ok || status === 401;
   if (gone) {
     account = null;
-    tickets.clear();
+    forgetTickets();
     afterDelete();
   }
   return gone;
@@ -123,4 +144,111 @@ export async function submitDaily(daily: number, language: Language, log: RunLog
   } catch {
     return null;
   }
+}
+
+function forgetTickets(): void {
+  tickets.clear();
+  rankedTickets.clear();
+  readyTickets.clear();
+}
+
+// a ticket lives two hours on the server; one that old is swapped before the run could outlast it
+const RANKED_TICKET_MS = 90 * 60 * 1000;
+
+/** Fetches a ticket for the setup unless a fresh one is on its way or waiting. */
+export function prepareRankedTicket(setup: RankedSetup): Promise<RankedTicket | null> {
+  const id = setupId(setup);
+  const ready = readyTickets.get(id);
+  if (ready && Date.now() - ready.issuedAt > RANKED_TICKET_MS) dropRankedTicket(id);
+  const pending = rankedTickets.get(id);
+  if (pending) return pending;
+  const request = loaded
+    .then(async () => {
+      if (!account?.username) return null;
+      const { ok, data } = await post("/api/runs/ticket", setup);
+      if (!ok) return null;
+      const ticket = { ticket: String(data.ticket), seed: Number(data.seed), issuedAt: Number(data.issuedAt), used: 0 };
+      if (rankedTickets.get(id) === request) readyTickets.set(id, ticket);
+      return ticket;
+    })
+    .catch(() => null);
+  rankedTickets.set(id, request);
+  // a failed request is asked again on the next test, not cached as a no
+  void request.then((ticket) => {
+    if (!ticket && rankedTickets.get(id) === request) rankedTickets.delete(id);
+  });
+  return request;
+}
+
+function dropRankedTicket(id: string): void {
+  rankedTickets.delete(id);
+  readyTickets.delete(id);
+}
+
+/** Waits a moment for the ticket, so the first test after a change of setup can rank too. */
+export async function awaitRankedTicket(setup: RankedSetup, ms: number): Promise<void> {
+  await Promise.race([prepareRankedTicket(setup), new Promise((resolve) => setTimeout(resolve, ms))]);
+}
+
+/** The next set of ranked words for a test, or null when there is no ticket yet and the test is a practice one. */
+export function takeRankedAttempt(setup: RankedSetup): RankedAttempt | null {
+  const id = setupId(setup);
+  const ready = readyTickets.get(id);
+  if (!ready || ready.used >= RANKED_ATTEMPTS || Date.now() - ready.issuedAt > RANKED_TICKET_MS) {
+    if (ready) dropRankedTicket(id);
+    void prepareRankedTicket(setup);
+    return null;
+  }
+  return { setup, ticket: ready.ticket, seed: ready.seed, attempt: ready.used++ };
+}
+
+async function fetchPercentile(setup: RankedSetup, wpm: number): Promise<Percentile | null> {
+  try {
+    const response = await fetch(
+      `/api/percentile/${setup.mode}/${setup.length}/${setup.language}?wpm=${Math.max(0, Math.min(999, wpm)).toFixed(2)}`,
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as { topPercent: number | null; total: number };
+    return data.topPercent === null ? null : { topPercent: data.topPercent, total: data.total };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ranks a run on its setup's board when it was typed on a ticket, otherwise only places it among
+ * everyone's runs. Guests get the second. Null when the server can't be asked or knows too few runs.
+ */
+export async function rankRun(
+  setup: RankedSetup,
+  attempt: RankedAttempt | null,
+  log: RunLog,
+  wpm: number,
+): Promise<RankedOutcome | null> {
+  if (attempt) {
+    // a ticket ranks one run, whatever the server says about it
+    dropRankedTicket(setupId(setup));
+    void prepareRankedTicket(setup);
+    try {
+      const { ok, data } = await post("/api/runs", {
+        ticket: attempt.ticket,
+        attempt: attempt.attempt,
+        keys: log.keys,
+        gaps: log.gaps,
+      });
+      if (ok && data.topPercent !== null) {
+        return {
+          topPercent: Number(data.topPercent),
+          total: Number(data.total),
+          personalBest: data.personalBest === true,
+          boardRank: typeof data.boardRank === "number" ? data.boardRank : null,
+        };
+      }
+      if (ok) return null;
+    } catch {
+      // offline: the percentile below fails the same way and says nothing
+    }
+  }
+  const percentile = await fetchPercentile(setup, wpm);
+  return percentile && { ...percentile, personalBest: false, boardRank: null };
 }

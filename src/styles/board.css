@@ -74,3 +74,26 @@
   overflow: hidden;
   color: var(--muted);
 }
+
+/* Daily or all time, above the title. */
+.board-kinds {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-style: italic;
+  color: var(--muted);
+}
+.board-kinds a {
+  text-decoration: none;
+}
+.board-kinds a[aria-current] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+.board-languages[hidden] {
+  display: none;
+}
+.board-languages + .board-languages {
+  margin-top: var(--space-1);
+}

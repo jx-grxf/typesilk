@@ -1,14 +1,12 @@
 import { avatarNode } from "./avatar";
 import { loadChromeAccount } from "./chrome";
 import { dailyNumber } from "./daily";
+import { RANKED_LENGTHS, type RankedMode, type RankedSetup, rankedSetup } from "./ranked";
 import { SETTINGS_KEY } from "./themes";
 import { LANGUAGES, type Language } from "./words";
 
 type Entry = { rank: number; username: string; displayName: string; wpm: number; accuracy: number };
 type Board = {
-  daily: number;
-  language: Language;
-  today: number;
   total: number;
   you: { rank: number; wpm: number; accuracy: number } | null;
   entries: Entry[];
@@ -16,14 +14,20 @@ type Board = {
 
 const LANGUAGE_NAMES = Object.keys(LANGUAGES) as Language[];
 
-function storedLanguage(): Language {
+type StoredSettings = { language?: string; mode?: string; time?: number; count?: number };
+
+function storedSettings(): StoredSettings {
   try {
-    const stored = (JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as { language?: string }).language;
-    if (stored && Object.hasOwn(LANGUAGES, stored)) return stored as Language;
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as StoredSettings;
   } catch (error) {
     console.warn("settings unreadable", error);
+    return {};
   }
-  return "english";
+}
+
+function storedLanguage(): Language {
+  const stored = storedSettings().language;
+  return stored && Object.hasOwn(LANGUAGES, stored) ? (stored as Language) : "english";
 }
 
 const params = new URLSearchParams(location.search);
@@ -36,7 +40,73 @@ const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay 
 
 const pageUrl = (nextDay: number, nextLanguage: Language): string => `/daily?day=${nextDay}&lang=${nextLanguage}`;
 
+const allTime = params.get("board") === "all-time";
+
+/** The setup in the address, else the one last typed if it ranks, else time 30. */
+function chosenSetup(): RankedSetup {
+  const mode = params.get("mode");
+  const length = Number(params.get("length"));
+  if ((mode === "time" || mode === "words") && (RANKED_LENGTHS[mode] as readonly number[]).includes(length))
+    return { mode, length, language };
+  const stored = storedSettings();
+  const typed = rankedSetup({
+    mode: stored.mode ?? "time",
+    time: Number(stored.time ?? 30),
+    count: Number(stored.count ?? 50),
+    language,
+    wordList: "200",
+    punctuation: false,
+    numbers: false,
+  });
+  return typed ?? { mode: "time", length: 30, language };
+}
+
+const setup = chosenSetup();
+const allTimeUrl = (next: RankedSetup): string =>
+  `/daily?board=all-time&mode=${next.mode}&length=${next.length}&lang=${next.language}`;
+
+function link(href: string, label: string, current: boolean): HTMLAnchorElement {
+  const node = document.createElement("a");
+  node.href = href;
+  node.textContent = label;
+  if (current) node.setAttribute("aria-current", "true");
+  return node;
+}
+
+function renderAllTimeChrome(): void {
+  const [daily, all] = document.querySelectorAll<HTMLAnchorElement>("#board-kinds a");
+  daily?.removeAttribute("aria-current");
+  all?.setAttribute("aria-current", "true");
+  if (all) all.href = allTimeUrl(setup);
+  if (daily) daily.href = pageUrl(today, setup.language);
+  document.title = "All-time typing leaderboard | typesilk";
+  document.getElementById("board-title")!.textContent = "All time";
+  document.getElementById("board-lead")!.textContent =
+    "The fastest run each typist has made on a plain setup: the short word list, no punctuation, no numbers. The server replays every keystroke before it ranks a run.";
+  const start = document.getElementById("board-start") as HTMLAnchorElement;
+  start.href = "/";
+  start.textContent = "Type a test";
+  const setups = document.getElementById("board-setups")!;
+  setups.hidden = false;
+  for (const mode of Object.keys(RANKED_LENGTHS) as RankedMode[]) {
+    for (const length of RANKED_LENGTHS[mode]) {
+      const current = mode === setup.mode && length === setup.length;
+      setups.append(link(allTimeUrl({ ...setup, mode, length }), `${mode} ${length}`, current));
+    }
+  }
+  const languages = document.getElementById("board-languages")!;
+  for (const name of LANGUAGE_NAMES) {
+    languages.append(link(allTimeUrl({ ...setup, language: name }), name, name === setup.language));
+  }
+}
+
 function renderChrome(): void {
+  if (allTime) {
+    renderAllTimeChrome();
+    return;
+  }
+  const all = document.querySelectorAll<HTMLAnchorElement>("#board-kinds a")[1];
+  if (all) all.href = allTimeUrl(setup);
   document.getElementById("board-title")!.textContent = `Daily #${day}`;
   const languages = document.getElementById("board-languages")!;
   for (const name of LANGUAGE_NAMES) {
@@ -91,7 +161,9 @@ async function load(): Promise<void> {
   const list = document.getElementById("board-list")!;
   status.textContent = "Loading…";
   try {
-    const response = await fetch(`/api/daily/${day}/${language}`);
+    const response = await fetch(
+      allTime ? `/api/leaderboard/${setup.mode}/${setup.length}/${setup.language}` : `/api/daily/${day}/${language}`,
+    );
     if (!response.ok) throw new Error(String(response.status));
     const board = (await response.json()) as Board;
     list.replaceChildren(...board.entries.map(row));

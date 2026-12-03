@@ -1,4 +1,4 @@
-import { prepareTicket } from "./account";
+import { awaitRankedTicket, prepareTicket, type RankedAttempt, rankRun, takeRankedAttempt } from "./account";
 import { showDailyRank } from "./account-view";
 import { dailyNumber, dailyWords } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
@@ -9,9 +9,10 @@ import type { ProfileStore } from "./profile-store";
 import { setupName } from "./profile-view";
 import { QuietGate } from "./quiet-gate";
 import { customWords, pickQuote, type Quote, quoteLength } from "./quotes";
+import { type RankedSetup, rankedSetup, rankedWordSource } from "./ranked";
 import { recordRun } from "./record-run";
 import { BACKSPACE, CLEAR_WORD, RunRecorder } from "./replay";
-import { renderResults } from "./results";
+import { renderResults, showPercentile } from "./results";
 import { recordKey, type Settings } from "./settings";
 import type { Sound } from "./sound";
 import { Stage } from "./stage";
@@ -19,6 +20,7 @@ import { recordKey as recordKeyStat, recordPair, trend, weakKeys, weakPairs } fr
 import { createTrainingSource, createWordSource, loadWords } from "./words";
 
 const CHUNK = 50;
+const RANKED_WAIT_MS = 600;
 const REFILL_AT = 30;
 const PROGRESS_RUNS = 40;
 const FALLBACK_TEXT = "Paste anything you like to practise here, a letter, notes or a page from a book.";
@@ -62,6 +64,9 @@ export class TypingSession {
   private liveText = "";
   private fixedLength = 0;
   private currentQuote: Quote | null = null;
+  /** The board this test counts on, and the ticket's words it was given, if any. */
+  private ranked: { setup: RankedSetup; attempt: RankedAttempt | null } | null = null;
+  private finishedRuns = 0;
   private rafId = 0;
   private lastFrame = 0;
 
@@ -123,6 +128,9 @@ export class TypingSession {
     this.trainingKeys =
       mode === "train" ? [...weakKeys(this.store.profile.keys, 4), ...weakPairs(this.store.profile.pairs, 2)] : [];
     this.nextWords = () => [];
+    const setup = rankedSetup(settings);
+    this.ranked = setup ? { setup, attempt: takeRankedAttempt(setup) } : null;
+    const attempt = this.ranked?.attempt;
     let words: string[] = [];
     if (mode === "daily") {
       words = dailyWords(dailyNumber(), settings.language);
@@ -135,11 +143,13 @@ export class TypingSession {
       this.nextWords =
         mode === "train"
           ? createTrainingSource(settings.language, this.trainingKeys, Math.random, settings.wordList)
-          : createWordSource(settings.language, {
-              punctuation: settings.punctuation,
-              numbers: settings.numbers,
-              size: settings.wordList,
-            });
+          : attempt
+            ? rankedWordSource(settings.language, attempt.seed, attempt.attempt)
+            : createWordSource(settings.language, {
+                punctuation: settings.punctuation,
+                numbers: settings.numbers,
+                size: settings.wordList,
+              });
       const counted = mode === "words" || mode === "perfect" || mode === "train";
       words = this.nextWords(counted ? settings.count : CHUNK * 2);
     }
@@ -172,7 +182,10 @@ export class TypingSession {
   /** Words are measured once, so they must never be measured with a fallback font. */
   async fontsReady(): Promise<void> {
     const family = FONT_FAMILIES[this.settings.font];
+    const setup = rankedSetup(this.settings);
     await Promise.all([
+      // the words come from the ticket, so it gets a moment to arrive; a slow server only costs the ranking
+      setup ? awaitRankedTicket(setup, RANKED_WAIT_MS) : undefined,
       document.fonts.load(`400 64px "${family}"`),
       document.fonts.load(`italic 400 64px "${family}"`),
       // the daily draws from the 1k list, and everyone has to get the same words
@@ -318,6 +331,17 @@ export class TypingSession {
     );
     this.store.save();
     this.hooks.afterRun(outcome.firstToday);
+    const run = ++this.finishedRuns;
+    const ranked = this.ranked;
+    const placed =
+      ranked && !failed && outcome.human
+        ? rankRun(
+            ranked.setup,
+            ranked.attempt,
+            { keys: [...this.recorder.log.keys], gaps: [...this.recorder.log.gaps] },
+            rate,
+          )
+        : null;
 
     // the timer above the text grows into the big number on the results page
     void withTransition(() => {
@@ -355,6 +379,13 @@ export class TypingSession {
               },
       });
       if (daily !== null && !failed) showDailyRank(this.resultsEl, daily, settings.language, this.recorder.log);
+      if (ranked && placed) {
+        const { mode, length, language } = ranked.setup;
+        void placed.then((place) => {
+          if (run !== this.finishedRuns || this.state !== "done") return;
+          showPercentile(this.resultsEl, place, `/daily?board=all-time&mode=${mode}&length=${length}&lang=${language}`);
+        });
+      }
       document.body.classList.add("show-results");
     });
     this.setEscLabel();

@@ -344,3 +344,23 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   root.append(...parts);
   countUp(number, Math.round(data.wpm));
 }
+
+/** Where the run lands among everyone's on the same setup, added once the server answers. */
+export function showPercentile(
+  root: HTMLElement,
+  percentile: { topPercent: number; total: number; boardRank?: number | null } | null,
+  boardHref = "/daily?board=all-time",
+): void {
+  if (!percentile) return;
+  const line = document.createElement("p");
+  line.className = "daily-rank run-percentile";
+  const runs = percentile.total === 1 ? "1 run" : `${percentile.total.toLocaleString("en")} runs`;
+  line.textContent = `Top ${percentile.topPercent}% of ${runs} on this setup.`;
+  if (percentile.boardRank) {
+    const board = document.createElement("a");
+    board.href = boardHref;
+    board.textContent = `#${percentile.boardRank} all time`;
+    line.append(" New best on the board, ", board, ".");
+  }
+  root.querySelector(".headline")?.append(line);
+}
