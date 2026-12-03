@@ -14,6 +14,10 @@
   padding: var(--space-2) 0;
   border-bottom: var(--hairline);
 }
+/* the next section's rule closes the figures */
+.stats-figures div:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
 .stats-figures div:nth-child(odd) {
   padding-right: var(--space-2);
 }
@@ -44,9 +48,6 @@
   border-bottom: var(--hairline);
   font-variant-numeric: tabular-nums;
 }
-.stats-rows li:first-child {
-  border-top: var(--hairline);
-}
 .stats-label {
   font-style: italic;
   color: var(--muted);
@@ -70,11 +71,20 @@
   font-size: var(--text-small);
   font-style: italic;
 }
+.stats-rows li > .stats-label {
+  grid-column: 1;
+  grid-row: 1;
+}
+.stats-who {
+  grid-column: 2;
+  grid-row: 1;
+}
 .stats-setup {
   grid-column: 2;
   grid-row: 2;
 }
 .stats-rows li:has(.stats-setup) .stats-value {
+  grid-column: 3;
   grid-row: 1 / span 2;
   align-self: center;
 }
@@ -146,5 +156,12 @@
 @media (max-width: 520px) {
   .stats-rows li {
     grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  }
+  /* the chart scales down to about half, so its labels are set larger to land at the same size */
+  .stats-tick {
+    font-size: 24px;
+  }
+  .stats-share {
+    font-size: 21px;
   }
 }
