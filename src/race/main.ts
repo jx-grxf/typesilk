@@ -33,6 +33,7 @@ let sentChars = 0;
 let progressTimer = 0;
 let recordedRound = 0;
 let earned: Badge[] = [];
+let startedAt = 0;
 
 const socket = new RaceSocket({ message: receive, close: closed });
 const runner = new RaceRunner({
@@ -131,6 +132,7 @@ function render(previous: RoomState | null): void {
     view.append(tracksView(room, send));
     queueMicrotask(paint);
   }
+  view.dataset.phase = room.phase;
   if (room.phase === "done") {
     recordResult(room);
     view.append(...resultsView(room, earned, send));
@@ -140,7 +142,9 @@ function render(previous: RoomState | null): void {
   document.body.classList.toggle("racing", live);
   document.body.classList.add("in-room");
   if (!runner.root.isConnected) status.before(runner.root);
-  status.before(view);
+  // the head-to-head sits above the text while racing; everything else reads top to bottom
+  if (live) runner.root.before(view);
+  else status.before(view);
   if (room.phase === "countdown") runner.countdown(room.startsIn ?? 0);
   if (room.phase === "racing") {
     runner.stopCountdown();
@@ -148,6 +152,7 @@ function render(previous: RoomState | null): void {
     runner.kick();
   }
   if (room.phase === "racing" && previous?.phase !== "racing") {
+    startedAt = performance.now();
     clearInterval(progressTimer);
     progressTimer = window.setInterval(sendProgress, PROGRESS_EVERY_MS);
   }
@@ -155,10 +160,14 @@ function render(previous: RoomState | null): void {
 }
 
 function paint(): void {
-  if (room) paintTracks(main, room, runner.words, runner.words.length > 0 ? runner.correctChars : null);
+  if (!room) return;
+  const elapsed = room.phase === "racing" && startedAt > 0 ? performance.now() - startedAt : 0;
+  paintTracks(main, room, runner.words, runner.words.length > 0 ? runner.correctChars : null, elapsed);
 }
 
 function sendProgress(): void {
+  // the speeds keep moving while nobody types, so the tracks repaint on the same beat
+  paint();
   if (runner.words.length === 0 || runner.done) return;
   const chars = runner.correctChars;
   if (chars === sentChars) return;

@@ -1,89 +1,7 @@
 /* Race rooms at /race. The typing stage itself comes from typing.css. */
 
 .page-body.race {
-  max-width: 56rem;
-}
-.race-start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
-.race-join {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.race-start .race-join {
-  margin-top: 0;
-}
-.race-join input {
-  width: 9rem;
-  padding: 4px 0;
-  border: 0;
-  border-bottom: var(--hairline);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-variant-numeric: lining-nums;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.race-join input[name="race-name"] {
-  width: 14rem;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.race-join input:focus {
-  outline: none;
-  border-bottom-color: var(--accent);
-}
-.race-button,
-.race-start-button,
-.race-link,
-.race-option {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-style: italic;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.race-start-button {
-  font-size: var(--text-lead);
-}
-.race-link {
-  color: var(--muted);
-  text-decoration-thickness: 1px;
-}
-.race-link:hover {
-  color: var(--ink);
-}
-.race-option {
-  color: var(--muted);
-  text-decoration: none;
-  transition: color var(--fast) ease;
-}
-.race-option:hover:not(:disabled) {
-  color: var(--ink);
-}
-.race-option[aria-pressed="true"] {
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-}
-.race-option:disabled {
-  cursor: default;
-}
-.race-option:disabled:not([aria-pressed="true"]) {
-  color: var(--dim);
+  max-width: 60rem;
 }
 .race-note {
   color: var(--muted);
@@ -93,239 +11,596 @@
   margin-top: var(--space-2);
   color: var(--muted);
 }
+.race-status:empty {
+  display: none;
+}
+.race-label {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-style: italic;
+}
+.race-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--control-line-strong);
+  border-radius: 50%;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+/* ---------- the start page: two ways in ---------- */
+
+.race-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.race-path {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.race-path h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-style: italic;
+  font-weight: 300;
+}
+.race-path .race-note {
+  flex: 1;
+  font-size: var(--text-body);
+}
+.race-or {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-style: italic;
+}
+.race-or::before,
+.race-or::after {
+  content: "";
+  flex: 1;
+  width: 1px;
+  background: var(--rule);
+}
+
+.race-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.race-join input {
+  height: calc(var(--tap) + 8px);
+  padding: 0 18px;
+  border: 1px solid var(--control-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+  transition:
+    border-color var(--fast) ease,
+    background-color var(--fast) ease;
+}
+.race-join input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.race-join input:focus {
+  outline: none;
+  border-color: var(--ink);
+  background: var(--control-hover);
+}
+.race-join .race-code-input {
+  width: 10.5ch;
+  font-size: 1.45rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.race-join.complete .race-code-input {
+  border-color: var(--accent);
+}
+.race-join .btn {
+  min-height: calc(var(--tap) + 8px);
+}
+.race-name {
+  margin-top: var(--space-3);
+}
+.race-name input {
+  width: min(16rem, 100%);
+}
+
+/* ---------- the lobby ---------- */
 
 /* in a room the page is about the room, so the intro steps aside */
 body.in-room .race > .lead {
+  display: none;
+}
+/* "new room" means something once you are in one */
+body:not(.in-room) .page-head nav[aria-label="race"] {
   display: none;
 }
 body.in-room .race > h1 {
   font-size: var(--text-title);
   color: var(--muted);
   font-style: italic;
-  font-weight: 400;
-}
-
-.race-share {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-2);
-}
-.race-code {
-  font-size: clamp(3rem, 9vw, 6rem);
   font-weight: 300;
-  letter-spacing: 0.14em;
-  font-variant-numeric: lining-nums;
-  line-height: 1;
 }
 
-.race-matchup {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: baseline;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--ink);
-  border-bottom: var(--hairline);
-}
-.race-side {
+.race-view {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.race-view section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* the invite: the code big enough to read out, the link one press away */
+.race-view .race-invite {
+  display: grid;
+  gap: 6px;
+  padding: 22px 26px 24px;
+  border: 1px solid var(--control-line);
+  border-radius: 22px;
+  background: var(--control);
+}
+.race-code {
+  font-size: clamp(3rem, 10vw, 5.6rem);
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.05;
+}
+.race-invite-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: var(--space-1);
+}
+.race-link-text {
   min-width: 0;
-}
-.race-side:last-child {
-  text-align: right;
-}
-.race-side b {
-  font-size: var(--text-title);
-  font-weight: 400;
   overflow: hidden;
+  color: var(--muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.race-side small {
-  color: var(--muted);
-  font-style: italic;
-  font-size: var(--text-label);
+.race-copy {
+  min-width: 8.5rem;
 }
-.race-side.empty b {
-  color: var(--dim);
-  font-style: italic;
-}
-.race-side.is-ready small {
-  color: var(--accent);
+
+.race-players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
 }
 .race-vs {
   color: var(--muted);
+  font-size: var(--text-lead);
   font-style: italic;
 }
-
-.race-setup {
-  margin-top: var(--space-3);
-}
-.race-setup div {
+.race-card {
   display: grid;
-  grid-template-columns: 6rem 1fr;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: var(--hairline);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "face name"
+    "face tags"
+    "state state";
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 132px;
+  padding: 18px 20px;
+  border: 1px solid var(--control-line);
+  border-radius: 20px;
+  transition:
+    border-color var(--fast) ease,
+    background-color var(--fast) ease;
 }
-.race-setup dt {
+.race-card .race-face {
+  grid-area: face;
+  width: 52px;
+  height: 52px;
+}
+.race-card-name {
+  grid-area: name;
+  overflow: hidden;
+  font-size: var(--text-lead);
+  font-weight: 400;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-tags {
+  grid-area: tags;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 1.4rem;
+}
+.race-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.2;
+}
+.race-tag.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.race-card-state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: var(--hairline);
+  color: var(--muted);
+}
+.race-state-dot {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.race-card.is-ready {
+  border-color: var(--control-line-strong);
+  background: var(--control);
+}
+.race-card.is-ready .race-card-state {
+  color: var(--ink);
+}
+.race-card.is-ready .race-state-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.race-card.left {
+  opacity: 0.6;
+}
+.race-card.empty {
+  border-style: dashed;
+  border-color: var(--control-line-strong);
+}
+.race-card.empty .race-face {
+  border-style: dashed;
+}
+.race-card.empty .race-card-name {
   color: var(--muted);
   font-style: italic;
 }
-.race-setup dd {
+.race-card.empty .race-card-state {
+  grid-area: tags;
   margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-label);
+  font-style: italic;
 }
-.race-setup .race-note {
-  margin-top: var(--space-1);
+.race-remove {
+  min-height: 30px;
+  padding: 0 12px;
   font-size: var(--text-label);
 }
-.race-options {
-  display: flex;
-  flex-wrap: wrap;
+.race-card .race-remove {
+  grid-area: state;
+  justify-self: end;
+  align-self: end;
+  margin-bottom: -4px;
+}
+
+.race-setup {
+  display: grid;
+  gap: 10px;
+}
+.race-setup-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
   gap: var(--space-2);
+}
+.race-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--control-line);
+  border-radius: 22px;
+  background: var(--control);
+}
+.race-option {
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  transition:
+    color var(--fast) ease,
+    background-color var(--fast) ease;
+}
+.race-option:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--control-hover);
+}
+.race-option[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--control-on);
+  box-shadow: inset 0 0 0 1px var(--control-line);
+}
+.race-option:disabled {
+  cursor: default;
+}
+.race-option:disabled:not([aria-pressed="true"]) {
+  color: var(--dim);
+}
+.race-setup .race-note {
+  margin-left: calc(6rem + var(--space-2));
+  font-size: var(--text-label);
 }
 .race-go {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-3);
-  margin-top: var(--space-4);
+  padding-top: var(--space-1);
 }
+
+/* ---------- racing ---------- */
 
 /* the stage runs edge to edge like the test, so the tape's anchor sits where it does there */
 .race-stage {
+  position: relative;
   width: 100vw;
-  margin: var(--space-4) 0 var(--space-3) calc(50% - 50vw);
+  margin: var(--space-3) 0 var(--space-3) calc(50% - 50vw);
 }
 .race-stage[hidden] {
   display: none;
 }
+/* the big figures over the text do the counting, so the small one steps back */
 .race-stage #hud.counting {
-  color: var(--accent);
-  font-style: normal;
+  visibility: hidden;
 }
 /* the other player rides along as the ghost, drawn a little stronger than a past run */
 .race-stage #ghost.on {
   opacity: 1;
   background: var(--ink);
 }
+/* the countdown lands over the text one figure at a time */
+.race-count {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  color: var(--accent);
+  font-size: clamp(7rem, 18vw, 13rem);
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: lining-nums;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.race-count.go {
+  color: var(--ink);
+}
 body.racing .race > h1 {
   display: none;
 }
 body.racing .page-body.race {
-  padding-top: clamp(24px, 6vh, 64px);
+  padding-top: clamp(24px, 5vh, 56px);
 }
 
+/* head to head: a face, a name and live speed over a bar for each of you */
 .race-tracks {
-  margin-top: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .race-tracks li {
   display: grid;
-  grid-template-columns: minmax(6rem, 14rem) 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+  gap: 8px var(--space-2);
 }
-.race-remove {
-  font-size: var(--text-label);
+.race-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
-.race-tracks b {
-  font-weight: 500;
+.race-who .race-face {
+  width: 36px;
+  height: 36px;
+}
+.race-who b {
   overflow: hidden;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.race-live {
+  color: var(--muted);
+  font-style: italic;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.race-live b {
+  color: var(--ink);
+  font-size: var(--text-lead);
+  font-style: normal;
+  font-weight: 400;
+}
+.race-tracks .race-remove {
+  grid-row: 1;
+  grid-column: 3;
+}
+.race-tracks li:has(.race-remove) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.race-tracks li:not(:has(.race-remove)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .race-track {
   position: relative;
-  height: 1px;
-  background: var(--rule);
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--control-line);
+  overflow: hidden;
 }
 .race-fill {
   position: absolute;
-  inset: -1px 0;
-  background: var(--accent);
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 150ms linear;
 }
+.race-tracks li.you .race-fill {
+  background: var(--accent);
+}
+
+/* ---------- the result ---------- */
 
 .race-headline {
-  margin-top: var(--space-3);
+  display: grid;
+  gap: 4px;
 }
 .race-winner {
-  font-size: clamp(2.6rem, 7vw, 4.5rem);
+  font-size: clamp(3rem, 9vw, 5.6rem);
   font-weight: 300;
   font-style: italic;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
+  letter-spacing: -0.025em;
+  line-height: 1;
 }
-.race-results {
-  margin-top: var(--space-3);
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--ink);
+.race-headline.won .race-winner {
+  color: var(--accent);
 }
-.race-results li {
-  display: grid;
-  grid-template-columns: 7rem 1fr 6rem 3.5rem 4.5rem;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: var(--hairline);
-  font-variant-numeric: lining-nums tabular-nums;
-}
-.race-results b {
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.race-place {
+.race-margin {
   color: var(--muted);
+  font-size: var(--text-lead);
   font-style: italic;
 }
-.race-results li.you .race-place {
-  color: var(--ink);
+.race-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
 }
-.race-figure {
-  text-align: right;
-  color: var(--muted);
+.race-result {
+  display: grid;
+  gap: var(--space-2);
+  padding: 20px 22px 22px;
+  border: 1px solid var(--control-line);
+  border-radius: 20px;
 }
-.race-wpm {
-  color: var(--ink);
-  font-size: var(--text-lead);
-  white-space: nowrap;
+.race-result.winner {
+  border-color: var(--accent);
 }
-.race-wpm::after {
-  content: " wpm";
+.race-result-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.race-result-head .race-card-name {
+  flex: 1;
+  min-width: 0;
+}
+.race-figures {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: var(--space-2);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--hairline);
+}
+.race-figures dt {
   color: var(--muted);
   font-size: var(--text-label);
   font-style: italic;
 }
+.race-figures dd {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.4vw, 2.4rem);
+  font-weight: 300;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.race-figures dd small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+.race-result.winner .race-figures div:first-child dd {
+  color: var(--accent);
+}
 .race-badge {
-  margin-top: var(--space-2);
   color: var(--accent);
   font-style: italic;
 }
-@media (max-width: 640px) {
-  .race-results li {
-    grid-template-columns: 5rem 1fr 4.5rem;
-  }
-  .race-results li > :nth-child(n + 4) {
-    display: none;
-  }
-  .race-matchup {
+
+@media (max-width: 720px) {
+  .race-start {
     grid-template-columns: 1fr;
   }
-  .race-side:last-child {
-    text-align: left;
+  .race-or {
+    flex-direction: row;
+  }
+  .race-or::before,
+  .race-or::after {
+    width: auto;
+    height: 1px;
+  }
+  .race-players {
+    grid-template-columns: 1fr;
+  }
+  .race-vs {
+    justify-self: center;
+    font-size: var(--text-body);
+  }
+  .race-card {
+    min-height: 0;
+  }
+  .race-results {
+    grid-template-columns: 1fr;
+  }
+  .race-setup-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .race-setup .race-note {
+    margin-left: 0;
+  }
+  .race-view .race-invite {
+    padding: 18px 18px 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

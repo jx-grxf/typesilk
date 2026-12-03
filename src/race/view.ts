@@ -1,3 +1,4 @@
+import { avatarNode } from "../avatar";
 import type { Badge } from "../badges";
 import {
   type ClientMessage,
@@ -9,8 +10,8 @@ import {
 } from "../race-protocol";
 import { LANGUAGES, type Language } from "../words";
 
-// The room's DOM: the start form, the lobby, the tracks while racing, and the results. Every
-// function here builds nodes from a room state and hands user actions back through `send`.
+// The room's DOM: the start page, the lobby, the head-to-head tracks while racing, and the result.
+// Every function builds nodes from a room state and hands user actions back through `send`.
 
 type Send = (message: ClientMessage) => void;
 
@@ -24,7 +25,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ""
   return node;
 }
 
-export function button(label: string, onClick: () => void, className = "race-button"): HTMLButtonElement {
+export function button(label: string, onClick: () => void, className = "btn"): HTMLButtonElement {
   const node = el("button", className, label);
   node.type = "button";
   node.addEventListener("click", () => {
@@ -34,43 +35,96 @@ export function button(label: string, onClick: () => void, className = "race-but
   return node;
 }
 
-/** /race: open a room, or type in a code someone sent. */
+function face(player: Pick<RacePlayer, "name">, className = "race-face"): HTMLElement {
+  const node = el("span", className);
+  node.setAttribute("aria-hidden", "true");
+  node.append(avatarNode(player.name));
+  return node;
+}
+
+/** Finds a room code in what someone typed or pasted: the code itself, or a whole /race/CODE link. */
+export function codeFrom(text: string): string {
+  const linked = /\/race\/([a-z0-9]{6})(?![a-z0-9])/i.exec(text);
+  const raw = (linked?.[1] ?? text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return raw.slice(0, 6);
+}
+
+/** /race: open a room, or join one with a code or a link someone sent. */
 export function startView(setStatus: (text: string) => void): HTMLElement {
-  const actions = el("div", "race-start");
-  const create = button("Open a room", () => {
-    create.disabled = true;
-    setStatus("Opening a room.");
-    void fetch("/api/race", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-      .then(async (response) => {
-        if (response.status === 429) throw new Error("Too many rooms opened. Try again in a minute.");
-        if (!response.ok) throw new Error("The room couldn't be opened. Try again.");
-        const { code } = (await response.json()) as { code: string };
-        location.assign(`/race/${code}`);
-      })
-      .catch((error: Error) => {
-        create.disabled = false;
-        setStatus(error.message);
-      });
-  });
+  const wrap = el("div", "race-start");
+
+  const host = el("section", "race-path");
+  host.append(
+    el("h2", "", "Start a race"),
+    el("p", "race-note", "Get a room with its own link and code, then send it to whoever you want to race."),
+  );
+  const create = button(
+    "Create room",
+    () => {
+      create.disabled = true;
+      create.textContent = "Opening…";
+      setStatus("Opening a room.");
+      void fetch("/api/race", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+        .then(async (response) => {
+          if (response.status === 429) throw new Error("Too many rooms opened. Try again in a minute.");
+          if (!response.ok) throw new Error("The room couldn't be opened. Try again.");
+          const { code } = (await response.json()) as { code: string };
+          location.assign(`/race/${code}`);
+        })
+        .catch((error: Error) => {
+          create.disabled = false;
+          create.textContent = "Create room";
+          setStatus(error.message);
+        });
+    },
+    "btn primary large",
+  );
+  host.append(create);
+
+  const guest = el("section", "race-path");
+  guest.append(el("h2", "", "Join a race"), el("p", "race-note", "Type the six-letter code, or paste the link."));
   const join = el("form", "race-join");
-  const input = el("input");
+  const input = el("input", "race-code-input");
   input.name = "code";
   input.placeholder = "code";
-  input.maxLength = 6;
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.setAttribute("aria-label", "Room code");
-  const go = el("button", "race-button", "Join");
+  input.inputMode = "text";
+  input.enterKeyHint = "go";
+  input.setAttribute("autocapitalize", "characters");
+  input.setAttribute("aria-label", "Room code or link");
+  const go = el("button", "btn", "Join");
   go.type = "submit";
+  go.disabled = true;
   join.append(input, go);
+  const enter = (code: string): void => {
+    if (RACE_CODE.test(code)) location.assign(`/race/${code}`);
+    else setStatus("A code is six letters and digits, without 0, 1, I, L or O.");
+  };
+  input.addEventListener("input", () => {
+    const code = codeFrom(input.value);
+    if (input.value !== code) input.value = code;
+    go.disabled = code.length < 6;
+    join.classList.toggle("complete", RACE_CODE.test(code));
+  });
+  // a pasted link or full code goes straight in; there is nothing left to type
+  input.addEventListener("paste", (event) => {
+    const code = codeFrom(event.clipboardData?.getData("text") ?? "");
+    if (!RACE_CODE.test(code)) return;
+    event.preventDefault();
+    input.value = code;
+    go.disabled = false;
+    join.classList.add("complete");
+    enter(code);
+  });
   join.addEventListener("submit", (event) => {
     event.preventDefault();
-    const code = input.value.trim().toUpperCase();
-    if (RACE_CODE.test(code)) location.assign(`/race/${code}`);
-    else setStatus("A code is six letters and digits.");
+    enter(codeFrom(input.value));
   });
-  actions.append(create, join);
-  return actions;
+  guest.append(join);
+
+  wrap.append(host, el("span", "race-or", "or"), guest);
+  return wrap;
 }
 
 /** Guests pick a name for the room; signed-in people race under their display name. */
@@ -79,7 +133,7 @@ export function nameForm(
   setStatus: (text: string) => void,
   enter: (name: string) => void,
 ): { form: HTMLFormElement; input: HTMLInputElement } {
-  const form = el("form", "race-join");
+  const form = el("form", "race-join race-name");
   const input = el("input");
   input.name = "race-name";
   input.placeholder = "your name";
@@ -89,7 +143,7 @@ export function nameForm(
   input.setAttribute("aria-label", "Your name in the race");
   input.setAttribute("data-1p-ignore", "");
   input.setAttribute("data-lpignore", "true");
-  const go = el("button", "race-button", "Enter the room");
+  const go = el("button", "btn primary", "Enter the room");
   go.type = "submit";
   form.append(input, go);
   form.addEventListener("submit", (event) => {
@@ -105,62 +159,88 @@ export function nameForm(
 /** The host can send the other player out of the room; they can't come back into it. */
 function removeButton(state: RoomState, player: RacePlayer, send: Send): HTMLButtonElement | null {
   if (state.host !== state.you || player.id === state.you || player.left) return null;
-  const node = button("remove", () => send({ t: "kick", id: player.id }), "race-link race-remove");
+  const node = button("remove", () => send({ t: "kick", id: player.id }), "btn quiet race-remove");
   node.setAttribute("aria-label", `Remove ${player.name} from the room`);
   return node;
 }
 
-function matchup(state: RoomState, send: Send): HTMLElement {
-  const line = el("div", "race-matchup");
-  const side = (player: RacePlayer | undefined, waiting: string): HTMLElement => {
-    const node = el("div", "race-side");
-    if (!player) {
-      node.classList.add("empty");
-      node.append(el("b", "", waiting), el("small", "", "send the link"));
-      return node;
-    }
-    node.classList.toggle("is-ready", player.ready);
-    const tags = [
-      player.id === state.you ? "you" : "",
-      player.id === state.host ? "host" : "",
-      player.ready ? "ready" : "not ready",
-    ].filter(Boolean);
-    const small = el("small", "", tags.join(" · "));
-    const removable = removeButton(state, player, send);
-    if (removable) small.append(" · ", removable);
-    node.append(el("b", "", player.name), small);
-    return node;
-  };
-  const mine = state.players.find((p) => p.id === state.you);
-  const other = state.players.find((p) => p.id !== state.you);
-  line.append(side(mine, "you"), el("span", "race-vs", "vs"), side(other, "waiting…"));
-  return line;
+function tag(text: string, className = ""): HTMLElement {
+  return el("span", `race-tag ${className}`.trim(), text);
 }
 
-export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
-  const isHost = state.host === state.you;
+function playerCard(state: RoomState, player: RacePlayer | undefined, send: Send): HTMLElement {
+  const card = el("div", "race-card");
+  if (!player) {
+    card.classList.add("empty");
+    const placeholder = el("span", "race-face");
+    placeholder.setAttribute("aria-hidden", "true");
+    card.append(
+      placeholder,
+      el("b", "race-card-name", "Waiting for a friend"),
+      el("span", "race-card-state", "send them the link or the code"),
+    );
+    return card;
+  }
+  card.classList.toggle("is-ready", player.ready);
+  card.classList.toggle("left", player.left);
+  const tags = el("span", "race-tags");
+  if (player.id === state.you) tags.append(tag("you"));
+  if (player.id === state.host) tags.append(tag("host"));
+  const status = el("span", "race-card-state");
+  const dot = el("i", "race-state-dot");
+  status.append(dot, player.left ? "left the room" : player.ready ? "ready" : "not ready yet");
+  card.append(face(player), el("b", "race-card-name", player.name), tags, status);
+  const removable = removeButton(state, player, send);
+  if (removable) card.append(removable);
+  return card;
+}
 
-  const share = el("div", "race-share");
+function inviteCard(state: RoomState): HTMLElement {
+  const card = el("section", "race-invite");
   const link = `${location.origin}/race/${state.code}`;
+  const head = el("p", "race-label", "Invite");
   const code = el("p", "race-code", state.code);
   code.setAttribute("aria-label", `Room code ${state.code.split("").join(" ")}`);
+  const row = el("div", "race-invite-row");
+  const shown = el("span", "race-link-text", link.replace(/^https?:\/\//, ""));
+  const live = el("span", "visually-hidden");
+  live.setAttribute("aria-live", "polite");
   const copy = button(
-    "copy link",
+    "Copy link",
     () => {
       void navigator.clipboard
         ?.writeText(link)
         .then(() => {
-          copy.textContent = "copied";
+          copy.textContent = "Copied";
+          copy.classList.add("done");
+          live.textContent = "Link copied";
+          setTimeout(() => {
+            copy.textContent = "Copy link";
+            copy.classList.remove("done");
+          }, 1800);
         })
         .catch(() => {
-          copy.textContent = link;
+          shown.textContent = link;
+          setTimeout(() => window.getSelection()?.selectAllChildren(shown), 0);
         });
     },
-    "race-link",
+    "btn primary race-copy",
   );
-  share.append(code, copy);
+  row.append(shown, copy, live);
+  card.append(head, code, row);
+  return card;
+}
 
-  const setup = el("dl", "race-setup");
+export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
+  const isHost = state.host === state.you;
+  const mine = state.players.find((p) => p.id === state.you);
+  const other = state.players.find((p) => p.id !== state.you);
+
+  const players = el("section", "race-players");
+  players.setAttribute("aria-label", "players");
+  players.append(playerCard(state, mine, send), el("span", "race-vs", "vs"), playerCard(state, other, send));
+
+  const setup = el("section", "race-setup");
   const options = <T>(
     label: string,
     values: readonly T[],
@@ -168,15 +248,17 @@ export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
     name: (value: T) => string,
     pick: (value: T) => void,
   ): HTMLElement => {
-    const row = el("div");
-    const list = el("dd", "race-options");
+    const row = el("div", "race-setup-row");
+    const list = el("div", "race-options");
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", label);
     for (const value of values) {
       const option = button(name(value), () => pick(value), "race-option");
       option.setAttribute("aria-pressed", String(current === value));
       option.disabled = !isHost;
       list.append(option);
     }
-    row.append(el("dt", "", label), list);
+    row.append(el("span", "race-label", label), list);
     return row;
   };
   setup.append(
@@ -193,29 +275,39 @@ export function lobbyView(state: RoomState, send: Send): HTMLElement[] {
   );
   if (!isHost) setup.append(el("p", "race-note", "The host picks these."));
 
-  const ready = state.players.find((p) => p.id === state.you)?.ready ?? false;
+  const ready = mine?.ready ?? false;
+  const alone = !other || other.left;
   const go = el("div", "race-go");
-  go.append(
-    button(ready ? "not ready" : "ready", () => send({ t: "ready", ready: !ready }), "race-start-button"),
-    el(
-      "span",
-      "race-note",
-      state.players.length < 2
-        ? "enter toggles ready; it starts once you're both in and ready"
-        : "enter toggles ready; it starts when you're both ready",
-    ),
-  );
-  return [share, matchup(state, send), setup, go];
+  const start = button("", () => send({ t: "ready", ready: !ready }), ready ? "btn large" : "btn primary large");
+  start.innerHTML = ready ? 'Not ready <kbd class="key">enter</kbd>' : 'Start race <kbd class="key">enter</kbd>';
+  const note = alone
+    ? ready
+      ? "You're ready. It starts as soon as your friend joins and presses start."
+      : "It starts once your friend is in and you've both pressed start."
+    : ready
+      ? `Waiting for ${other.name} to press start.`
+      : other.ready
+        ? `${other.name} is ready. Press start and the countdown begins.`
+        : "It starts when you've both pressed start.";
+  go.append(start, el("span", "race-note", note));
+  return [inviteCard(state), players, setup, go];
 }
 
+/** The head-to-head above the stage: a face, a name, live speed and a bar for each player. */
 export function tracksView(state: RoomState, send: Send): HTMLElement {
   const list = el("ul", "race-tracks");
-  for (const player of state.players) {
+  const ordered = [...state.players].sort((a, b) => Number(b.id === state.you) - Number(a.id === state.you));
+  for (const player of ordered) {
     const row = el("li");
     row.dataset.id = player.id;
+    row.classList.toggle("you", player.id === state.you);
+    const who = el("span", "race-who");
+    who.append(face(player), el("b", "", player.id === state.you ? `${player.name} (you)` : player.name));
+    const speed = el("span", "race-live");
+    speed.innerHTML = '<b class="race-live-wpm">0</b> wpm';
     const track = el("span", "race-track");
     track.append(el("span", "race-fill"));
-    row.append(el("b", "", player.id === state.you ? `${player.name} (you)` : player.name), track);
+    row.append(who, speed, track);
     const removable = removeButton(state, player, send);
     if (removable) row.append(removable);
     list.append(row);
@@ -223,14 +315,31 @@ export function tracksView(state: RoomState, send: Send): HTMLElement {
   return list;
 }
 
-/** Fills each track to the player's share of the text. Your own comes from the engine, the other's from the room. */
-export function paintTracks(container: HTMLElement, state: RoomState, words: string[], ownChars: number | null): void {
+/**
+ * Fills each track to the player's share of the text and shows their speed so far. Your own
+ * progress comes from the engine, the other's from the room; `elapsedMs` counts from the start.
+ */
+export function paintTracks(
+  container: HTMLElement,
+  state: RoomState,
+  words: string[],
+  ownChars: number | null,
+  elapsedMs: number,
+): void {
   if (words.length === 0) return;
   const total = maxChars(words);
   for (const player of state.players) {
-    const fill = container.querySelector<HTMLElement>(`.race-tracks li[data-id="${player.id}"] .race-fill`);
+    const row = container.querySelector<HTMLElement>(`.race-tracks li[data-id="${player.id}"]`);
+    if (!row) continue;
     const chars = player.id === state.you && ownChars !== null ? ownChars : player.chars;
+    const fill = row.querySelector<HTMLElement>(".race-fill");
     if (fill) fill.style.transform = `scaleX(${Math.min(chars / total, 1)})`;
+    const speed = row.querySelector<HTMLElement>(".race-live-wpm");
+    // a finished player's speed stays where it was at the line instead of sinking with the clock
+    if (!speed || row.classList.contains("finished")) continue;
+    // the first second swings too wildly to be worth showing, like the test's live stats
+    speed.textContent = elapsedMs >= 1000 ? String(Math.round(chars / 5 / (elapsedMs / 60000))) : "0";
+    if (chars >= total - 1) row.classList.add("finished");
   }
 }
 
@@ -241,45 +350,65 @@ export function resultsView(state: RoomState, earned: Badge[], send: Send): HTML
   const headline = el("div", "race-headline");
   const title = !winner ? "No counted finish" : winner.id === state.you ? "You won" : `${winner.name} won`;
   headline.append(el("p", "race-winner", title));
-  if (winner && second)
-    headline.append(el("p", "race-note", `by ${((second.finish!.ms - winner.finish!.ms) / 1000).toFixed(2)} seconds`));
+  if (winner && second) {
+    const margin = ((second.finish!.ms - winner.finish!.ms) / 1000).toFixed(2);
+    headline.append(el("p", "race-margin", `by ${margin} seconds`));
+  }
+  headline.classList.toggle("won", winner?.id === state.you);
 
-  const list = el("ol", "race-results");
+  const board = el("section", "race-results");
+  board.setAttribute("aria-label", "result");
   for (const player of ranked) {
-    const row = el("li");
-    row.classList.toggle("you", player.id === state.you);
+    const card = el("article", "race-result");
+    card.classList.toggle("you", player.id === state.you);
+    card.classList.toggle("winner", player.finish?.place === 1);
     const finish = player.finish;
     const place = finish?.place
       ? finish.place === 1
-        ? "first"
+        ? "winner"
         : "second"
       : player.left
         ? "left"
         : finish
           ? "not counted"
           : "didn't finish";
-    row.append(
-      el("span", "race-place", place),
-      el("b", "", player.id === state.you ? `${player.name} (you)` : player.name),
-      el("span", "race-figure race-wpm", finish ? `${Math.round(finish.wpm)}` : "–"),
-      el("span", "race-figure", finish ? `${Math.round(finish.accuracy)}%` : ""),
-      el("span", "race-figure", finish ? `${(finish.ms / 1000).toFixed(2)}s` : ""),
+    const head = el("div", "race-result-head");
+    head.append(
+      face(player),
+      el("b", "race-card-name", player.id === state.you ? `${player.name} (you)` : player.name),
+      tag(place, finish?.place === 1 ? "accent" : ""),
     );
-    list.append(row);
+    const figures = el("dl", "race-figures");
+    const figure = (label: string, value: string, unit = ""): HTMLElement => {
+      const node = el("div");
+      const dd = el("dd", "", value);
+      if (unit) dd.append(el("small", "", unit));
+      node.append(el("dt", "", label), dd);
+      return node;
+    };
+    figures.append(
+      figure("speed", finish ? String(Math.round(finish.wpm)) : "–", finish ? "wpm" : ""),
+      figure("accuracy", finish ? `${Math.round(finish.accuracy)}%` : "–"),
+      figure("time", finish ? (finish.ms / 1000).toFixed(2) : "–", finish ? "s" : ""),
+    );
+    card.append(head, figures);
+    board.append(card);
   }
-  const parts: HTMLElement[] = [headline, list];
-  if (ranked.some((p) => p.finish && !p.finish.place)) {
-    parts.push(el("p", "race-note", NOT_COUNTED));
-  }
+  const parts: HTMLElement[] = [headline, board];
+  if (ranked.some((p) => p.finish && !p.finish.place)) parts.push(el("p", "race-note", NOT_COUNTED));
   if (earned.length > 0)
     parts.push(el("p", "race-badge", `New badge: ${earned.map((badge) => badge.name).join(", ")}`));
   const go = el("div", "race-go");
-  if (state.host === state.you)
-    go.append(
-      button("rematch", () => send({ t: "rematch" }), "race-start-button"),
-      el("span", "race-note", "or press enter"),
-    );
-  else go.append(el("span", "race-note", "Waiting for the host to start a rematch."));
+  if (state.host === state.you) {
+    const rematch = button("", () => send({ t: "rematch" }), "btn primary large");
+    rematch.innerHTML = 'Rematch <kbd class="key">enter</kbd>';
+    go.append(rematch);
+  } else {
+    go.append(el("span", "race-note", "Waiting for the host to start a rematch."));
+  }
+  const leave = el("a", "btn quiet large", "Back to typing");
+  leave.href = "/";
+  go.append(leave);
   parts.push(go);
   return parts;
 }
