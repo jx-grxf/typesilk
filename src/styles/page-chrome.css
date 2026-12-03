@@ -1,0 +1,15 @@
+/* The subpages' top navigation from site-nav.ts, with the signed-in account at its end. */
+
+.site-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin-right: auto; padding-left: var(--space-3); }
+.site-nav a { color: var(--muted); text-decoration: none; transition: color var(--fast) ease; }
+.site-nav a:hover { color: var(--ink); }
+.site-nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); }
+.site-nav .site-account { display: inline-flex; align-items: center; gap: 8px; margin-left: var(--space-1); }
+.site-nav .site-account[hidden] { display: none; }
+.site-face { flex: none; width: 22px; height: 22px; border: var(--hairline); border-radius: 50%; overflow: hidden; }
+.site-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .site-nav { order: 3; width: 100%; padding-left: 0; }
+  .page-head:has(.site-nav) { flex-wrap: wrap; }
+}

@@ -9,10 +9,6 @@
     <link rel="alternate" hreflang="en" href="https://typesilk.com/privacy" />
     <link rel="alternate" hreflang="de" href="https://typesilk.com/datenschutz" />
     <link rel="alternate" hreflang="x-default" href="https://typesilk.com/privacy" />
-    <meta name="theme-color" content="#0d0c0b" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="typesilk" />
     <meta property="og:title" content="Privacy | typesilk" />
@@ -22,13 +18,8 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script>
-      try {
-        const { theme } = JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}");
-        if (["noir", "paper", "forest", "klein", "ash", "plum", "sepia", "void", "rosso"].includes(theme)) document.documentElement.dataset.theme = theme;
-      } catch {}
-    </script>
-    <link rel="stylesheet" href="/src/page.css" />
+    <!-- shell:head -->
+    <link rel="stylesheet" href="/src/styles/page.css" />
   </head>
   <body>
     <header class="page-head">
@@ -86,9 +77,6 @@
         <p>You can ask for access, correction, deletion, restriction or a copy of your data, and object to processing. Write to the address above. You can also complain to the Austrian data protection authority (<a href="https://www.dsb.gv.at">dsb.gv.at</a>).</p>
       </section>
     </main>
-    <footer class="page-foot">
-      <span><a href="https://johannesgrof.me">Johannes Grof</a></span>
-      <nav aria-label="legal"><a href="/impressum">imprint</a><a href="/privacy">privacy</a><a href="/terms">terms</a></nav>
-    </footer>
+    <!-- shell:footer en -->
   </body>
 </html>

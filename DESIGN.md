@@ -1,7 +1,7 @@
 # typesilk design
 
 The material is a printed page: ink on paper, set large, with one colour for what
-matters. Tokens live in [`src/tokens.css`](src/tokens.css), and `/design` on the live
+matters. Tokens live in [`src/styles/tokens.css`](src/styles/tokens.css), and `/design` on the live
 site shows every token and component in every theme, rendered by the app's own code.
 
 ## Principles
@@ -72,7 +72,7 @@ physics. `prefers-reduced-motion` turns movement off.
 | Command palette | `src/palette.ts` | the one overlay with a surface; highlight slides between rows |
 | Key heatmap | `src/heatmap.ts` | keyboard in the language's layout, accent strength = miss rate |
 | Activity grid | `src/profile-view.ts` | 53 weeks × 7 days, four accent steps from the year's own quartiles |
-| Text page | `src/page.css` | `/about`, `/de`: one column on hairlines, no script, follows the saved theme |
+| Text page | `src/styles/page.css` | `/about`, `/de`: one column on hairlines, no script, follows the saved theme |
 | Not found | `src/notfound.ts` | the test's layout with 404 as the count: retypes the address, wrong letters in accent, offers the closest page |
 | Keyprint | `src/avatar.ts` | a mirrored 5 × 5 grid of keys drawn from the username in the current ink; nothing is uploaded or loaded |
 | Leaderboard | `src/board.ts` | hairline rows with a keyprint |

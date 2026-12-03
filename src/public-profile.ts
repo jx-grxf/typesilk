@@ -1,6 +1,7 @@
-import "./profile.css";
+import "./styles/profile.css";
 import { avatarNode } from "./avatar";
 import { BADGES, badgeCard, RARITIES, showcase } from "./badges";
+import { loadChromeAccount } from "./chrome";
 import { emptyProfile, type Profile } from "./profile";
 import { renderActivity, setupName } from "./profile-view";
 import type { PublicProfile } from "./public-profile-data";
@@ -119,3 +120,4 @@ async function load(): Promise<void> {
 }
 
 void load();
+void loadChromeAccount();

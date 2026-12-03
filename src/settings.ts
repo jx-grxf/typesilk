@@ -1,17 +1,14 @@
 import { QUOTE_LENGTHS, type QuoteLength } from "./quotes";
 import { SOUND_PACKS, type SoundPack } from "./sound";
+import { SETTINGS_KEY as KEY, THEME_LEVELS, THEMES, type Theme } from "./themes";
 import { effectiveSize, WORD_LIST_SIZES, type Language, type WordListSize } from "./words";
 
-const KEY = "typesilk.settings";
 
 export const MODES = ["time", "words", "quote", "zen", "custom", "perfect", "endless", "train"] as const;
 /** The daily lives in the header, not in the mode bar. */
 export type Mode = (typeof MODES)[number] | "daily";
 export const GOALS = [0, 100, 300, 500, 1000] as const;
-export const THEMES = ["noir", "paper", "forest", "klein", "ash", "plum", "sepia", "void", "rosso"] as const;
-export type Theme = (typeof THEMES)[number];
-/** Themes past the first four open up as you level. */
-export const THEME_LEVELS: Partial<Record<Theme, number>> = { ash: 5, plum: 10, sepia: 15, void: 20, rosso: 30 };
+export { THEME_LEVELS, THEMES, type Theme } from "./themes";
 
 export const themeLevel = (theme: Theme): number => THEME_LEVELS[theme] ?? 1;
 

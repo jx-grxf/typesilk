@@ -1,0 +1,35 @@
+/* The test area: main grid and the classic layout. */
+
+main {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 0;
+}
+
+body.show-results #typing { opacity: 0; visibility: hidden; pointer-events: none; }
+
+
+/* classic: the setup sits on top like a toolbar, the text is a calm block of three even lines */
+:root[data-layout="classic"] body { grid-template-rows: auto auto 1fr auto auto; }
+:root[data-layout="classic"] footer {
+  grid-row: 2;
+  justify-content: center;
+  gap: 48px;
+  padding-top: 0;
+}
+:root[data-layout="classic"] main { grid-row: 3; }
+:root[data-layout="classic"] .colophon { grid-row: 5; }
+:root[data-layout="classic"] footer .hint {
+  position: fixed;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+}
+:root[data-layout="classic"] #viewport {
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.55) 0, #000 33%);
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.55) 0, #000 33%);
+}
+:root[data-layout="classic"] #hud { font-size: 1.4rem; color: var(--accent); }
+:root[data-layout="classic"] #flow-track { margin-inline: var(--anchor); }
+:root[data-layout="classic"] #flow-line { transform-origin: 0 0; }

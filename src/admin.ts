@@ -1,5 +1,5 @@
 // page.css comes in through admin.css, so the worker's shell needs only one stylesheet with a fixed name
-import "./admin.css";
+import "./styles/admin.css";
 import type { RaceFinish } from "./race-protocol";
 import { loadSettings } from "./settings";
 

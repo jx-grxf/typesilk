@@ -5,15 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
     <title>Page not found | typesilk</title>
-    <meta name="theme-color" content="#0d0c0b" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script>
-      try {
-        const { theme } = JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}");
-        if (["noir", "paper", "forest", "klein", "ash", "plum", "sepia", "void", "rosso"].includes(theme)) document.documentElement.dataset.theme = theme;
-      } catch {}
-    </script>
-    <link rel="stylesheet" href="/src/page.css" />
+    <!-- shell:head -->
+    <link rel="stylesheet" href="/src/styles/page.css" />
     <script type="module" src="/src/notfound.ts"></script>
   </head>
   <body class="nf">

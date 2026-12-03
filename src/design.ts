@@ -2,11 +2,11 @@ import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource-variable/newsreader/opsz-italic.css";
 import "@fontsource-variable/jetbrains-mono/wght.css";
 import "@fontsource-variable/jetbrains-mono/wght-italic.css";
-import "./tokens.css";
-import "./typing.css";
-import "./style.css";
-import "./profile.css";
-import "./design.css";
+import "./styles/tokens.css";
+import "./styles/typing.css";
+import "./styles/app.css";
+import "./styles/profile.css";
+import "./styles/design.css";
 import type { Days } from "./activity";
 import { BADGES, medal } from "./badges";
 import { renderCard } from "./card";
@@ -253,7 +253,7 @@ const main = el("main", "ds");
 main.append(
   header(),
   section("Principles", "The material is a printed page: ink on paper, set large, with one colour for what matters.", principles),
-  section("Colour", "Six roles per theme, defined in src/tokens.css. Ratios are against --bg; text below 24 px uses --muted or --ink.", colours()),
+  section("Colour", "Six roles per theme, defined in src/styles/tokens.css. Ratios are against --bg; text below 24 px uses --muted or --ink.", colours()),
   section("Type", "Newsreader for everything by default, JetBrains Mono as the alternative. Italic marks labels and asides.", type()),
   section("Typing states", "The letters you type and the caret, as they look during a run.", typing()),
   section("Motion", "Two springs, computed in src/spring.ts and handed to CSS as linear() curves.", motion()),

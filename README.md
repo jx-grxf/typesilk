@@ -101,7 +101,7 @@ npm run dev
 
 ## Under the hood
 
-TypeScript and Vite with no UI framework, so nothing sits between a key and the screen. Letter positions are measured once when a word is created, and every frame after that only moves things with transforms. The look is defined in [`src/tokens.css`](src/tokens.css) and documented in [DESIGN.md](DESIGN.md).
+TypeScript and Vite with no UI framework, so nothing sits between a key and the screen. Letter positions are measured once when a word is created, and every frame after that only moves things with transforms. The look is defined in [`src/styles/tokens.css`](src/styles/tokens.css) and documented in [DESIGN.md](DESIGN.md).
 
 Measured on v0.1.0 in headless Chrome at 1600×900, 200 keys at one key per 60 ms:
 

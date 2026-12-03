@@ -12,10 +12,10 @@ async function precache() {
   await cache.put("/", response);
   const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
   await cache.addAll([...assets, ...WORDS]);
-  // assets from older releases are never asked for again
+  // assets from older releases are never asked for again, and admin files never belonged here
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/assets/") && !assets.includes(path)) await cache.delete(request);
+    if ((path.startsWith("/assets/") && !assets.includes(path)) || isAdmin(path)) await cache.delete(request);
   }
 }
 
@@ -61,10 +61,23 @@ async function staleWhileRevalidate(request, event) {
   return fresh;
 }
 
+// The admin page and its two unhashed files must always come from the worker's gate, never from
+// a cache another visitor's session could have filled or an old release could have left behind.
+function isAdmin(pathname) {
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // a broken escape is matched as written
+  }
+  path = path.toLowerCase().replace(/\/{2,}/g, "/");
+  return path.startsWith("/admin") || path.startsWith("/assets/admin.");
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || isAdmin(url.pathname)) return;
   if (request.mode === "navigate") event.respondWith(networkFirst(request));
   else if (url.pathname.startsWith("/assets/")) event.respondWith(cacheFirst(request));
   else if (url.pathname.startsWith("/words/") || url.pathname.startsWith("/sounds/") || url.pathname.startsWith("/icon-") || url.pathname.startsWith("/favicon")) event.respondWith(staleWhileRevalidate(request, event));

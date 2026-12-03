@@ -1,0 +1,36 @@
+import { type Account, currentAccount, loadAccount } from "./account";
+import { avatarNode } from "./avatar";
+
+// Runtime half of the subpage chrome. The links come from site-nav.ts at build time; this fills
+// the account slot so a signed-in visitor sees who they are on /daily, /race and /u/name.
+
+function slot(): HTMLAnchorElement | null {
+  return document.querySelector<HTMLAnchorElement>(".site-nav .site-account");
+}
+
+/** Shows the account's keyprint and name in the nav, or nothing when signed out. */
+export function showAccount(account: Account | null): void {
+  const link = slot();
+  if (!link) return;
+  const name = account?.displayName ?? account?.username;
+  if (!account || !name) {
+    link.hidden = true;
+    link.replaceChildren();
+    return;
+  }
+  const face = document.createElement("span");
+  face.className = "site-face";
+  face.append(avatarNode(account.username ?? account.id));
+  const label = document.createElement("span");
+  label.className = "site-name";
+  label.textContent = name;
+  link.replaceChildren(face, label);
+  link.title = `Signed in as ${name}`;
+  link.hidden = false;
+}
+
+/** Asks the server who is signed in and shows it. Pages that already loaded the account call showAccount instead. */
+export async function loadChromeAccount(): Promise<void> {
+  if (!slot()) return;
+  if (await loadAccount()) showAccount(currentAccount());
+}

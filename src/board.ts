@@ -1,5 +1,7 @@
 import { avatarNode } from "./avatar";
+import { loadChromeAccount } from "./chrome";
 import { dailyNumber } from "./daily";
+import { SETTINGS_KEY } from "./themes";
 import { LANGUAGES, type Language } from "./words";
 
 type Entry = { rank: number; username: string; displayName: string; wpm: number; accuracy: number };
@@ -9,7 +11,7 @@ const LANGUAGE_NAMES = Object.keys(LANGUAGES) as Language[];
 
 function storedLanguage(): Language {
   try {
-    const stored = (JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}") as { language?: string }).language;
+    const stored = (JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as { language?: string }).language;
     if (stored && Object.hasOwn(LANGUAGES, stored)) return stored as Language;
   } catch (error) {
     console.warn("settings unreadable", error);
@@ -100,3 +102,4 @@ async function load(): Promise<void> {
 
 renderChrome();
 void load();
+void loadChromeAccount();
