@@ -22,14 +22,25 @@ export function enabledProviders(env: Env): Provider[] {
   return providers;
 }
 
-export async function currentUser(request: Request, env: Env): Promise<SessionUser | null> {
+/** The signed-in account, timed out or not. Only race joins need to tell the two apart. */
+export async function sessionAccount(request: Request, env: Env): Promise<(SessionUser & { timeout_until: number | null }) | null> {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT users.id, users.username, users.display_name, users.public_profile
+    `SELECT users.id, users.username, users.display_name, users.public_profile, users.timeout_until
      FROM sessions JOIN users ON users.id = sessions.user_id
      WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.banned_at IS NULL`,
-  ).bind(await sha256(token), Date.now()).first<SessionUser>();
+  ).bind(await sha256(token), Date.now()).first();
+}
+
+export const timedOut = (until: number | null | undefined, now = Date.now()): boolean => typeof until === "number" && until > now;
+
+/** A timed-out account reads as signed out until the timeout ends, then the same session works again. */
+export async function currentUser(request: Request, env: Env): Promise<SessionUser | null> {
+  const account = await sessionAccount(request, env);
+  if (!account || timedOut(account.timeout_until)) return null;
+  const { timeout_until: _until, ...user } = account;
+  return user;
 }
 
 function startLogin(provider: Provider, request: Request, env: Env, verifier: string, challenge: string): Response {
@@ -122,8 +133,10 @@ async function finishLogin(provider: Provider, request: Request, env: Env): Prom
   let userId = known?.user_id;
   const now = Date.now();
   if (userId) {
-    const banned = await env.DB.prepare("SELECT banned_at FROM users WHERE id = ?").bind(userId).first<{ banned_at: number | null }>();
-    if (banned?.banned_at) return home("?signin=blocked");
+    const state = await env.DB.prepare("SELECT banned_at, timeout_until FROM users WHERE id = ?").bind(userId)
+      .first<{ banned_at: number | null; timeout_until: number | null }>();
+    if (state?.banned_at) return home("?signin=blocked");
+    if (timedOut(state?.timeout_until, now)) return home("?signin=timeout");
   } else {
     userId = crypto.randomUUID();
     const displayName = validDisplayName(identity.name ?? identity.login);

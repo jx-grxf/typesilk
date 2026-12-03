@@ -12,6 +12,7 @@ import {
   RACE_CODE,
   RACE_LENGTHS,
   raceWords,
+  REMOVED_CLOSE,
   type ClientMessage,
   type RacePlayer,
   type RoomState,
@@ -178,7 +179,13 @@ function connect(code: string, name: string | null): void {
   socket.addEventListener("close", (event) => {
     socket = null;
     clearInterval(progressTimer);
-    if (!room) setStatus("This room is full, already racing, or doesn't exist. Open a new one.");
+    if (event.code === REMOVED_CLOSE) {
+      room = null;
+      main.querySelectorAll(".race-view").forEach((node) => node.remove());
+      stageRoot.hidden = true;
+      document.body.classList.remove("racing");
+      setStatus("You were removed from this room.");
+    } else if (!room) setStatus("This room is full, already racing, or doesn't exist. Open a new one.");
     else if (event.code === 1008 || event.code === 1009) setStatus("The room closed the connection. Reload to rejoin.");
     else setStatus("The connection dropped. Reload to rejoin.");
   });
@@ -259,13 +266,24 @@ function matchup(state: RoomState): HTMLElement {
     }
     node.classList.toggle("is-ready", player.ready);
     const tags = [player.id === state.you ? "you" : "", player.id === state.host ? "host" : "", player.ready ? "ready" : "not ready"].filter(Boolean);
-    node.append(el("b", "", player.name), el("small", "", tags.join(" · ")));
+    const small = el("small", "", tags.join(" · "));
+    const removable = removeButton(state, player);
+    if (removable) small.append(" · ", removable);
+    node.append(el("b", "", player.name), small);
     return node;
   };
   const mine = state.players.find((p) => p.id === state.you);
   const other = state.players.find((p) => p.id !== state.you);
   line.append(side(mine, "you"), el("span", "race-vs", "vs"), side(other, "waiting…"));
   return line;
+}
+
+/** The host can send the other player out of the room; they can't come back into it. */
+function removeButton(state: RoomState, player: RacePlayer): HTMLButtonElement | null {
+  if (state.host !== state.you || player.id === state.you || player.left) return null;
+  const node = button("remove", () => send({ t: "kick", id: player.id }), "race-link race-remove");
+  node.setAttribute("aria-label", `Remove ${player.name} from the room`);
+  return node;
 }
 
 function lobby(): HTMLElement[] {
@@ -383,6 +401,8 @@ function tracks(): HTMLElement {
     const track = el("span", "race-track");
     track.append(el("span", "race-fill"));
     row.append(el("b", "", player.id === room!.you ? `${player.name} (you)` : player.name), track);
+    const removable = removeButton(room!, player);
+    if (removable) row.append(removable);
     list.append(row);
   }
   queueMicrotask(paintTracks);

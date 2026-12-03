@@ -298,6 +298,7 @@ void loadAccount().then((reached) => {
   const user = currentAccount();
   if (signin === "failed") openSignIn("That sign-in didn't work. Try again.");
   else if (signin === "blocked") openSignIn("This account is blocked from the board.");
+  else if (signin === "timeout") openSignIn("This account is on a timeout. Try again later.");
   else if (user && !user.username) openNames(entryParams.get("name") ?? "");
 });
 

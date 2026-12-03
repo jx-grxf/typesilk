@@ -1,8 +1,9 @@
-import { emptyProfile } from "../src/profile";
+import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
 import { toPublic, type PublicProfile } from "../src/public-profile-data";
 import type { SessionUser } from "./auth";
 import { fail, json, readJson, type Env } from "./http";
+import { removedBests, withinLimits, type RemovedBest } from "./profile-limits";
 
 type Owner = { id: string; username: string; display_name: string | null };
 
@@ -19,10 +20,21 @@ async function loadPublic(env: Env, username: string): Promise<PublicProfile | n
     "SELECT id, username, display_name FROM users WHERE username = ? AND public_profile = 1 AND banned_at IS NULL",
   ).bind(username).first<Owner>();
   if (!owner) return null;
-  const { results } = await env.DB.prepare("SELECT data FROM profile_shares WHERE user_id = ? LIMIT ?")
-    .bind(owner.id, MAX_SHARES).all<{ data: string }>();
-  const profile = results.length === 0 ? emptyProfile() : mergeProfiles(results.map((row) => sanitizeProfile(JSON.parse(row.data))));
-  return toPublic(profile, owner.username, owner.display_name);
+  return toPublic(await publicStats(env.DB, owner.id), owner.username, owner.display_name);
+}
+
+/** The merged profile a public page shows, held to the speed limit and to the bests the admin removed. */
+export async function publicStats(db: D1Database, userId: string): Promise<Profile> {
+  const [{ results }, removed] = await Promise.all([
+    db.prepare("SELECT data FROM profile_shares WHERE user_id = ? LIMIT ?").bind(userId, MAX_SHARES).all<{ data: string }>(),
+    removedBests(db, userId),
+  ]);
+  return shownStats(results.map((row) => row.data), removed);
+}
+
+export function shownStats(shares: string[], removed: RemovedBest[]): Profile {
+  if (shares.length === 0) return emptyProfile();
+  return mergeProfiles(shares.map((data) => withinLimits(sanitizeProfile(JSON.parse(data)), removed)));
 }
 
 /**

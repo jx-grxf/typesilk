@@ -1,4 +1,4 @@
-import { plausible } from "../src/activity";
+import { implausibleReason } from "../src/activity";
 import {
   CODE_ALPHABET,
   CODE_LENGTH,
@@ -8,6 +8,7 @@ import {
   maxChars,
   RACE_CODE,
   raceWords,
+  REMOVED_CLOSE,
   type ClientMessage,
   type RacePhase,
   type RacePlayer,
@@ -16,9 +17,11 @@ import {
   type ServerMessage,
 } from "../src/race-protocol";
 import { BACKSPACE, CLEAR_WORD, replay, type RunLog } from "../src/replay";
-import { currentUser } from "./auth";
+import { sessionAccount, timedOut } from "./auth";
 import { fail, json, type Env } from "./http";
 import { validDisplayName } from "./names";
+import { dropRoom, flagFinish, publishRoom, type FlagReason, type RoomPlayer } from "./race-registry";
+import { deviceCookie, deviceTimedOut, raceDevice } from "./timeouts";
 
 const MAX_PLAYERS = 2;
 const MAX_KEYS = 8000;
@@ -33,8 +36,11 @@ const MAX_FINISH_MESSAGE = 200_000;
 // each socket may send in bursts of 40, refilled at 25 a second; typing sends about 5
 const BUCKET_SIZE = 40;
 const BUCKET_RATE = 25;
+// the admin page shows progress mid-race, but a write per keystroke batch would be too many
+const PROGRESS_PUBLISH_MS = 5000;
+const MAX_KICKED = 64;
 
-type Conn = RacePlayer & { socket: WebSocket; tokens: number; at: number };
+type Conn = RacePlayer & { socket: WebSocket; tokens: number; at: number; device: string | null; user: string | null };
 
 export function newRaceCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
@@ -44,27 +50,55 @@ export function newRaceCode(): string {
 
 const roomOf = (env: Env, code: string): DurableObjectStub => env.RACE.get(env.RACE.idFromName(code));
 
-/** POST /api/race: opens a room and returns its code. */
-export async function createRace(env: Env): Promise<Response> {
+/** POST /api/race: opens a room and returns its code. Timed-out accounts and devices can't open rooms either. */
+export async function createRace(request: Request, env: Env): Promise<Response> {
+  const device = await raceDevice(request);
+  const user = env.TICKET_SECRET ? await sessionAccount(request, env) : null;
+  if (timedOut(user?.timeout_until) || (await deviceTimedOut(env.DB, device.hash))) return fail("timed_out", 403);
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = newRaceCode();
     const response = await roomOf(env, code).fetch("https://race/init", { method: "POST", body: code });
-    if (response.ok) return json({ code });
+    if (response.ok) return json({ code }, 200, device.fresh ? { "Set-Cookie": deviceCookie(device) } : {});
   }
   return fail("server_error", 500);
 }
 
-/** GET /api/race/:code with a WebSocket upgrade. The name comes from the account, or else from ?name. */
+function decodeHeaderName(value: string | null): string {
+  if (!value) return "guest";
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * GET /api/race/:code with a WebSocket upgrade. The name comes from the account, or else from ?name.
+ * A timed-out account can't fall back to racing as a guest, and a timed-out device can't either.
+ */
 export async function joinRace(request: Request, env: Env, url: URL, code: string): Promise<Response> {
   if (!RACE_CODE.test(code)) return fail("not_found", 404);
   if (request.headers.get("Upgrade") !== "websocket") return fail("upgrade_required", 426);
   // a page elsewhere could open a socket with this visitor's cookies; only our own pages may
   if (request.headers.get("Origin") !== url.origin) return fail("forbidden", 403);
-  const user = env.TICKET_SECRET ? await currentUser(request, env) : null;
+  const device = await raceDevice(request);
+  const user = env.TICKET_SECRET ? await sessionAccount(request, env) : null;
+  if (timedOut(user?.timeout_until) || (await deviceTimedOut(env.DB, device.hash))) return fail("timed_out", 403);
   const name = user?.display_name ?? user?.username ?? validDisplayName(url.searchParams.get("name"));
   if (!name) return fail("bad_name", 400);
-  const forward = new Request("https://race/join", { headers: { Upgrade: "websocket", "X-Race-Name": name } });
-  return roomOf(env, code).fetch(forward);
+  // display names can carry non-ASCII letters, which HTTP headers reject unless encoded
+  const forward = new Request("https://race/join", {
+    headers: { Upgrade: "websocket", "X-Race-Name": encodeURIComponent(name), "X-Race-Device": device.hash, "X-Race-User": user?.id ?? "" },
+  });
+  const response = await roomOf(env, code).fetch(forward);
+  if (!device.fresh || response.status !== 101) return response;
+  return new Response(null, { status: 101, webSocket: response.webSocket, headers: { "Set-Cookie": deviceCookie(device) } });
+}
+
+/** Admin only: removes a player from a live room, the same way the host can. */
+export async function removeFromRace(env: Env, code: string, player: string): Promise<boolean> {
+  const response = await roomOf(env, code).fetch("https://race/remove", { method: "POST", body: player });
+  return response.ok;
 }
 
 function validLog(value: unknown): RunLog | null {
@@ -89,15 +123,35 @@ export class RaceRoom implements DurableObject {
   private round = 0;
   private words: string[] = [];
   private timers: ReturnType<typeof setTimeout>[] = [];
+  private createdAt = 0;
+  private stamp = 0;
+  private publishedAt = 0;
+  /** Devices and accounts removed from this room; they stay out for as long as the room exists. */
+  private kicked = new Set<string>();
 
-  constructor(private readonly state: DurableObjectState, _env: Env) {}
+  constructor(private readonly state: DurableObjectState, private readonly env: Env) {
+    void state.blockConcurrencyWhile(async () => {
+      this.kicked = new Set((await state.storage.get<string[]>("kicked")) ?? []);
+      this.createdAt = (await state.storage.get<number>("created")) ?? 0;
+    });
+  }
 
   async fetch(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/init" && request.method === "POST") {
       if (await this.state.storage.get("code")) return new Response("taken", { status: 409 });
-      await this.state.storage.put("code", await request.text());
+      this.code = await request.text();
+      this.createdAt = Date.now();
+      await this.state.storage.put({ code: this.code, created: this.createdAt });
       await this.state.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+      this.publish();
+      return new Response("ok");
+    }
+    if (path === "/remove" && request.method === "POST") {
+      const id = await request.text();
+      const target = this.conns.find((conn) => conn.id === id && !conn.left);
+      if (!target) return new Response("not found", { status: 404 });
+      this.remove(target);
       return new Response("ok");
     }
     if (path !== "/join") return new Response("not found", { status: 404 });
@@ -105,6 +159,9 @@ export class RaceRoom implements DurableObject {
     const code = await this.state.storage.get<string>("code");
     if (!code) return fail("not_found", 404);
     this.code = code;
+    const device = request.headers.get("X-Race-Device") || null;
+    const user = request.headers.get("X-Race-User") || null;
+    if (this.isKicked(device, user)) return fail("removed", 403);
     const active = this.conns.filter((conn) => !conn.left);
     if (active.length >= MAX_PLAYERS) return fail("full", 409);
     if (this.phase !== "lobby") return fail("started", 409);
@@ -114,7 +171,7 @@ export class RaceRoom implements DurableObject {
     socket.accept();
     const conn: Conn = {
       id: crypto.randomUUID(),
-      name: request.headers.get("X-Race-Name") ?? "guest",
+      name: decodeHeaderName(request.headers.get("X-Race-Name")),
       ready: false,
       chars: 0,
       finish: null,
@@ -122,6 +179,8 @@ export class RaceRoom implements DurableObject {
       socket,
       tokens: BUCKET_SIZE,
       at: Date.now(),
+      device,
+      user,
     };
     this.conns.push(conn);
     if (!this.host || !this.conns.some((other) => other.id === this.host && !other.left)) this.host = conn.id;
@@ -138,7 +197,10 @@ export class RaceRoom implements DurableObject {
       await this.state.storage.setAlarm(Date.now() + ROOM_TTL_MS);
       return;
     }
+    const code = this.code || (await this.state.storage.get<string>("code"));
     await this.state.storage.deleteAll();
+    this.kicked.clear();
+    if (code) await dropRoom(this.env.DB, code).catch((error: unknown) => console.error("race registry", error));
   }
 
   private allow(conn: Conn): boolean {
@@ -179,6 +241,11 @@ export class RaceRoom implements DurableObject {
       case "rematch":
         if (conn.id !== this.host || this.phase !== "done") return this.error(conn, "not_allowed");
         return this.reset();
+      case "kick": {
+        const target = this.conns.find((other) => other.id === message.id && !other.left);
+        if (conn.id !== this.host || !target || target === conn) return this.error(conn, "not_allowed");
+        return this.remove(target);
+      }
       default:
         return this.error(conn, "unknown");
     }
@@ -208,6 +275,7 @@ export class RaceRoom implements DurableObject {
     if (!Number.isInteger(chars) || (chars as number) < 0 || (chars as number) > maxChars(this.words)) return this.error(conn, "bad_progress");
     conn.chars = chars as number;
     this.send({ t: "progress", id: conn.id, chars: conn.chars }, conn);
+    if (Date.now() - this.publishedAt > PROGRESS_PUBLISH_MS) this.publish();
   }
 
   /** The server replays the keys against its own copy of the words; the browser's word on speed counts for nothing. */
@@ -217,9 +285,25 @@ export class RaceRoom implements DurableObject {
     if (!log) return this.error(conn, "bad_log");
     const elapsed = Date.now() - this.startAt;
     const result = replay(this.words, log);
-    const honest = result.finished
-      && plausible(log.gaps.slice(1), result.rawWpm)
-      && result.durationMs <= elapsed + CLOCK_SLACK_MS;
+    const reason: FlagReason | null = !result.finished
+      ? "unfinished"
+      : implausibleReason(log.gaps.slice(1), result.rawWpm) ?? (result.durationMs > elapsed + CLOCK_SLACK_MS ? "too_fast" : null);
+    const honest = reason === null;
+    if (reason) {
+      this.background(flagFinish(this.env.DB, {
+        code: this.code,
+        round: this.round,
+        name: conn.name,
+        user: conn.user,
+        device: conn.device,
+        wpm: result.wpm,
+        rawWpm: result.rawWpm,
+        accuracy: result.accuracy,
+        durationMs: result.durationMs,
+        elapsedMs: elapsed,
+        reason,
+      }));
+    }
     const placed = this.conns.filter((other) => other.finish?.place != null).length;
     conn.finish = { wpm: result.wpm, accuracy: result.accuracy, ms: elapsed, place: honest ? placed + 1 : null };
     conn.chars = honest ? maxChars(this.words) : conn.chars;
@@ -253,11 +337,24 @@ export class RaceRoom implements DurableObject {
       this.clearTimers();
       this.conns = [];
       this.phase = "lobby";
+      this.publish();
       return;
     }
     if (this.phase === "countdown") return this.reset();
     if (this.phase === "racing" && this.conns.every((other) => other.left || other.finish)) return this.end();
     this.broadcast();
+  }
+
+  private isKicked(device: string | null, user: string | null): boolean {
+    return (device !== null && this.kicked.has(`device:${device}`)) || (user !== null && this.kicked.has(`user:${user}`));
+  }
+
+  /** Closes the player's socket and keeps their device and account out of this room for good. */
+  private remove(target: Conn): void {
+    if (target.device) this.kicked.add(`device:${target.device}`);
+    if (target.user) this.kicked.add(`user:${target.user}`);
+    this.background(this.state.storage.put("kicked", [...this.kicked].slice(-MAX_KICKED)));
+    this.kick(target, REMOVED_CLOSE, "removed");
   }
 
   private kick(conn: Conn, code: number, reason: string): void {
@@ -290,7 +387,29 @@ export class RaceRoom implements DurableObject {
     for (const conn of this.conns) if (conn !== except && !conn.left) this.post(conn, message);
   }
 
+  private background(task: Promise<unknown>): void {
+    this.state.waitUntil(task.catch((error: unknown) => console.error("race room", error)));
+  }
+
+  /** The admin page's view of the room. Names and results only, never keystrokes. */
+  private publish(): void {
+    if (!this.code) return;
+    this.stamp = Math.max(Date.now(), this.stamp + 1);
+    this.publishedAt = Date.now();
+    const players: RoomPlayer[] = this.conns.map(({ id, name, ready, chars, finish, left, device, user }) => ({ id, name, ready, chars, finish, left, device, user }));
+    this.background(publishRoom(this.env.DB, {
+      code: this.code,
+      phase: this.phase,
+      round: this.round,
+      players,
+      createdAt: this.createdAt || this.stamp,
+      updatedAt: this.stamp,
+      expiresAt: this.stamp + ROOM_TTL_MS,
+    }));
+  }
+
   private broadcast(startsIn: number | null = null): void {
+    this.publish();
     const players: RacePlayer[] = this.conns.map(({ id, name, ready, chars, finish, left }) => ({ id, name, ready, chars, finish, left }));
     for (const conn of this.conns) {
       if (conn.left) continue;

@@ -39,6 +39,8 @@ export async function deleteAccount(request: Request, env: Env, user: SessionUse
   await env.DB.batch([
     env.DB.prepare("DELETE FROM daily_runs WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM profile_shares WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM removed_bests WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM race_flags WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM identities WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),

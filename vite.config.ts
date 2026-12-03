@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
 const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
@@ -20,12 +20,36 @@ function profilePage(): Plugin {
   };
 }
 
+/**
+ * The admin page has no HTML file: the worker serves its shell only behind the gate and points
+ * at these two fixed names. A dist/admin.html would be a static file anyone could fetch.
+ */
+function adminAssets(): Plugin {
+  return {
+    name: "typesilk-admin-assets",
+    apply: "build",
+    closeBundle() {
+      if (existsSync("dist/admin.html")) throw new Error("dist/admin.html must not exist");
+      for (const file of ["dist/assets/admin.js", "dist/assets/admin.css"]) {
+        if (!existsSync(file)) throw new Error(`${file} is missing; the worker's admin page links to it`);
+      }
+    },
+  };
+}
+
+const adminFile = (names: readonly string[] | undefined, ext: string): string | null =>
+  names?.some((name) => name === `admin.${ext}` || name.endsWith(`/admin.${ext}`)) ? `assets/admin.${ext}` : null;
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
-  plugins: [profilePage()],
+  plugins: [profilePage(), adminAssets()],
   build: {
     rollupOptions: {
-      input: { main: "index.html", design: "design.html", about: "about.html", de: "de.html", notFound: "404.html", daily: "daily.html", privacy: "privacy.html", datenschutz: "datenschutz.html", terms: "terms.html", nutzungsbedingungen: "nutzungsbedingungen.html", impressum: "impressum.html", publicProfile: "u.html", race: "race.html" },
+      input: { main: "index.html", design: "design.html", about: "about.html", de: "de.html", notFound: "404.html", daily: "daily.html", privacy: "privacy.html", datenschutz: "datenschutz.html", terms: "terms.html", nutzungsbedingungen: "nutzungsbedingungen.html", impressum: "impressum.html", publicProfile: "u.html", race: "race.html", admin: "src/admin.ts" },
+      output: {
+        entryFileNames: (chunk) => (chunk.name === "admin" ? "assets/admin.js" : "assets/[name]-[hash].js"),
+        assetFileNames: (asset) => adminFile(asset.names, "css") ?? "assets/[name]-[hash][extname]",
+      },
     },
   },
 });

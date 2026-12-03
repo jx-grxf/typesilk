@@ -1,10 +1,12 @@
 import { deleteAccount, logout, readMe, updateNames } from "./account";
+import { adminPage, handleAdminApi, isAdminApi, isAdminPage } from "./admin";
 import { currentUser, handleAuth, type Provider, type SessionUser } from "./auth";
 import { isLanguage, issueTicket, readBoard, submitRun } from "./daily";
 import { clientKey, fail, type Env } from "./http";
 import { handleProfile } from "./profile";
 import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
+import { deviceCookie, raceDevice } from "./timeouts";
 
 export { RaceRoom } from "./race";
 
@@ -32,6 +34,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const limited = await (reading ? env.RATE_LIMIT_READ : env.RATE_LIMIT).limit({ key: clientKey(request) });
   if (!limited.success) return fail("rate_limited", 429);
 
+  if (isAdminApi(path)) return handleAdminApi(request, env, url);
+
   const auth = path.match(/^\/api\/auth\/(github|google)(\/callback)?$/);
   if (auth && method === "GET") {
     return (await handleAuth(request, env, auth[1] as Provider, Boolean(auth[2]))) ?? fail("signin_off", 503);
@@ -50,7 +54,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const owner = path.match(/^\/api\/u\/([a-z0-9_-]{1,20})$/i);
   if (owner && method === "GET") return readPublicProfile(request, env, owner[1]!);
 
-  if (path === "/api/race" && method === "POST") return createRace(env);
+  if (path === "/api/race" && method === "POST") return createRace(request, env);
   const race = path.match(/^\/api\/race\/([A-Za-z0-9]{1,12})$/);
   if (race && method === "GET") return joinRace(request, env, url, race[1]!.toUpperCase());
 
@@ -89,12 +93,16 @@ async function racePage(request: Request, env: Env, url: URL): Promise<Response>
   const response = new Response(page.body, page);
   // a room link is for the people in it, not for search results
   response.headers.set("X-Robots-Tag", "noindex");
+  // the socket's own answer may not set a cookie in every browser, so the page hands out the device id first
+  const device = await raceDevice(request);
+  if (device.fresh) response.headers.append("Set-Cookie", deviceCookie(device));
   return response;
 }
 
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    if (isAdminPage(url.pathname)) return adminPage(request, env, url);
     if (url.pathname.startsWith("/u/")) return publicProfilePage(request, env, url);
     if (url.pathname.startsWith("/race/")) return racePage(request, env, url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);

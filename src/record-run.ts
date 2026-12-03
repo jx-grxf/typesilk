@@ -31,6 +31,8 @@ export type FinishedRun = {
 
 export type RunOutcome = {
   reward: RunReward;
+  /** False when the run looked scripted: no record, no activity, no badges. */
+  human: boolean;
   badges: Badge[];
   firstToday: boolean;
   daily: { number: number; first: boolean; firstWpm: number | null } | null;
@@ -43,6 +45,7 @@ export function recordRun(profile: Profile, run: FinishedRun, today = localDay()
   const firstDaily = entry !== null && !profile.dailies[entry] && !run.failed;
   if (entry !== null && firstDaily) profile.dailies[entry] = { wpm: run.wpm, accuracy: run.accuracy };
 
+  const human = plausible(run.gaps, run.rawWpm);
   const reward = applyRun(
     profile,
     {
@@ -51,11 +54,10 @@ export function recordRun(profile: Profile, run: FinishedRun, today = localDay()
       accuracy: run.accuracy,
       chars: run.chars,
       series: run.samples,
-      countsForRecord: !run.failed && run.durationMs >= 5000 && run.mode !== "zen" && run.mode !== "custom" && run.mode !== "daily",
+      countsForRecord: human && !run.failed && run.durationMs >= 5000 && run.mode !== "zen" && run.mode !== "custom" && run.mode !== "daily",
     },
     today,
   );
-  const human = plausible(run.gaps, run.rawWpm);
   // zen has no target text, so anything typed there would count
   if (run.mode !== "zen" && human) recordDay(profile.days, today, { chars: run.chars, ms: run.durationMs, wpm: run.wpm });
 
@@ -83,6 +85,7 @@ export function recordRun(profile: Profile, run: FinishedRun, today = localDay()
 
   return {
     reward,
+    human,
     badges,
     firstToday,
     daily: run.daily === null ? null : { number: run.daily, first: firstDaily, firstWpm: profile.dailies[entry!]?.wpm ?? null },

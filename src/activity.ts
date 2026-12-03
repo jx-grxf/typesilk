@@ -2,20 +2,26 @@ export type DayStat = { words: number; runs: number; ms: number; best: number };
 export type Days = Record<string, DayStat>;
 export type RunActivity = { chars: number; ms: number; wpm: number };
 
-const MAX_RAW_WPM = 320;
+/** Solo, race and daily share it, and the server holds synced profiles to it too. */
+export const MAX_RAW_WPM = 250;
 const MIN_KEYS_FOR_RHYTHM = 40;
 // people never hold a rhythm this even; scripts and autotypers do
 const MIN_GAP_SPREAD_MS = 7;
 
-/** Runs a script could have typed don't count. The server will apply the same rules to public profiles. */
-export function plausible(gaps: number[], rawWpm: number): boolean {
-  if (rawWpm > MAX_RAW_WPM) return false;
+export type Implausible = "raw_wpm" | "rhythm";
+
+/** Why a script could have typed this run, or null when a person plausibly did. */
+export function implausibleReason(gaps: number[], rawWpm: number): Implausible | null {
+  if (!(rawWpm <= MAX_RAW_WPM)) return "raw_wpm";
   const timed = gaps.filter((gap) => gap > 0 && gap < 1500);
-  if (timed.length < MIN_KEYS_FOR_RHYTHM) return true;
+  if (timed.length < MIN_KEYS_FOR_RHYTHM) return null;
   const mean = timed.reduce((a, b) => a + b, 0) / timed.length;
   const spread = Math.sqrt(timed.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / timed.length);
-  return spread >= MIN_GAP_SPREAD_MS;
+  return spread >= MIN_GAP_SPREAD_MS ? null : "rhythm";
 }
+
+/** Runs a script could have typed don't count. */
+export const plausible = (gaps: number[], rawWpm: number): boolean => implausibleReason(gaps, rawWpm) === null;
 
 export function recordDay(days: Days, day: string, run: RunActivity): void {
   const stat = (days[day] ??= { words: 0, runs: 0, ms: 0, best: 0 });
