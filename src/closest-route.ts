@@ -8,6 +8,7 @@ export const ROUTES = [
   "/me",
   "/nutzungsbedingungen",
   "/privacy",
+  "/stats",
   "/terms",
 ] as const;
 

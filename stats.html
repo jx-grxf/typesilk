@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="noir">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Typing stats from every verified run | typesilk</title>
+    <meta name="description" content="How fast typesilk's typists are: verified runs, the fastest of today and all time, the speed spread, languages and the letters people miss most." />
+    <link rel="canonical" href="https://typesilk.com/stats" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="typesilk" />
+    <meta property="og:title" content="Typing stats from every verified run" />
+    <meta property="og:description" content="How fast typesilk's typists are: verified runs, the fastest of today and all time, the speed spread, languages and the letters people miss most." />
+    <meta property="og:url" content="https://typesilk.com/stats" />
+    <meta property="og:image" content="https://typesilk.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- shell:head -->
+    <link rel="stylesheet" href="/src/styles/page.css" />
+    <link rel="stylesheet" href="/src/styles/stats.css" />
+    <script type="module" src="/src/stats.ts"></script>
+  </head>
+  <body>
+    <header class="page-head">
+      <a class="logo" href="/">typesilk</a>
+      <!-- shell:nav stats -->
+    </header>
+    <main class="page-body stats-page">
+      <h1>Stats</h1>
+      <p class="lead">Counted from verified runs and synced profiles. The numbers refresh every minute.</p>
+      <p class="board-status" id="stats-status" role="status">Loading…</p>
+      <div id="stats" hidden></div>
+    </main>
+    <!-- shell:footer en -->
+  </body>
+</html>

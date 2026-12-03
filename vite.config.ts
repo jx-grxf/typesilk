@@ -28,7 +28,7 @@ const FOOTERS: Record<string, string> = {
  * and the footer are written once:
  *   <!-- shell:icons -->         theme colour and icons
  *   <!-- shell:head -->          the same plus the theme boot script, for pages without the app
- *   <!-- shell:nav daily -->     the subpage nav with that section marked (type, daily, race, me or none)
+ *   <!-- shell:nav daily -->     the subpage nav with that section marked (type, daily, race, stats, me or none)
  *   <!-- shell:footer en -->     the footer in English or German
  * An unknown marker fails the build rather than leaving a comment where a footer should be.
  */
@@ -110,6 +110,7 @@ export default defineConfig({
         impressum: "impressum.html",
         publicProfile: "u.html",
         race: "race.html",
+        stats: "stats.html",
         admin: "src/admin.ts",
       },
       output: {

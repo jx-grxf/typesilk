@@ -1,0 +1,150 @@
+/* The community numbers at /stats: big figures, then hairline rows and one column chart. */
+
+.stats-page .board-status {
+  margin-top: var(--space-3);
+}
+
+.stats-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--space-3);
+  border-top: var(--hairline);
+}
+.stats-figures div {
+  padding: var(--space-2) 0;
+  border-bottom: var(--hairline);
+}
+.stats-figures div:nth-child(odd) {
+  padding-right: var(--space-2);
+}
+.stats-figures dt {
+  font-size: var(--text-label);
+  font-style: italic;
+  color: var(--muted);
+}
+.stats-figures dd {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 2.8rem);
+  font-weight: 300;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.stats-rows {
+  padding: 0;
+  list-style: none;
+}
+.stats-rows li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: var(--hairline);
+  font-variant-numeric: tabular-nums;
+}
+.stats-rows li:first-child {
+  border-top: var(--hairline);
+}
+.stats-label {
+  font-style: italic;
+  color: var(--muted);
+}
+.stats-value {
+  text-align: right;
+  white-space: nowrap;
+}
+.stats-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stats-who b {
+  font-weight: 500;
+}
+.stats-who small,
+.stats-setup {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-style: italic;
+}
+.stats-setup {
+  grid-column: 2;
+  grid-row: 2;
+}
+.stats-rows li:has(.stats-setup) .stats-value {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.stats-empty {
+  color: var(--muted);
+}
+
+.stats-bar-track {
+  align-self: center;
+  height: 6px;
+}
+.stats-bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: var(--muted);
+}
+/* misses are mistakes, and mistakes are what the accent marks */
+.stats-keys .stats-bar-fill {
+  background: var(--accent);
+}
+.stats-keys .stats-label {
+  font-style: normal;
+  color: var(--ink);
+}
+
+.stats-figure {
+  margin: 0;
+}
+.stats-figure figcaption {
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-style: italic;
+  color: var(--muted);
+}
+.stats-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.stats-bar {
+  fill: var(--muted);
+  transition: fill var(--fast) ease;
+}
+.stats-column:hover .stats-bar {
+  fill: var(--ink);
+}
+.stats-hit {
+  fill: transparent;
+}
+.stats-baseline {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.stats-tick,
+.stats-share {
+  font-family: var(--serif);
+  font-size: 15px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stats-share {
+  font-size: 13px;
+  font-style: italic;
+}
+
+@media (max-width: 520px) {
+  .stats-rows li {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  }
+}

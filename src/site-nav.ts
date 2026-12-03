@@ -1,12 +1,13 @@
 // The top navigation of the subpages. Plain data and strings with no DOM, so vite.config.ts can
 // render it into the HTML at build time and the pages need no script to show it.
 
-export type SiteSection = "type" | "daily" | "race" | "me";
+export type SiteSection = "type" | "daily" | "race" | "stats" | "me";
 
 export const SITE_LINKS: readonly { section: SiteSection; href: string; label: string }[] = [
   { section: "type", href: "/", label: "type" },
   { section: "daily", href: "/daily", label: "daily" },
   { section: "race", href: "/race", label: "race" },
+  { section: "stats", href: "/stats", label: "stats" },
   { section: "me", href: "/me", label: "profile" },
 ];
 

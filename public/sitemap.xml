@@ -10,6 +10,9 @@
     <loc>https://typesilk.com/race</loc>
   </url>
   <url>
+    <loc>https://typesilk.com/stats</loc>
+  </url>
+  <url>
     <loc>https://typesilk.com/about</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://typesilk.com/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://typesilk.com/de" />
