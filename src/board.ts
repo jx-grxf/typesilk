@@ -167,6 +167,12 @@ async function load(): Promise<void> {
     if (!response.ok) throw new Error(String(response.status));
     const board = (await response.json()) as Board;
     list.replaceChildren(...board.entries.map(row));
+    // your own row stands out when you made the list
+    const you = board.you;
+    if (you) {
+      const mine = board.entries.findIndex((entry) => entry.rank === you.rank && entry.wpm === you.wpm);
+      list.children[mine]?.classList.add("you");
+    }
     if (board.you) {
       status.textContent = `You're #${board.you.rank} of ${board.total}, ${Math.round(board.you.wpm)} wpm.`;
     } else if (board.total === 0) {

@@ -50,6 +50,7 @@ export class TypingSession {
   private readonly hudEl = $("hud");
   private readonly liveEl = $("live");
   private readonly comboEl = $("combo");
+  private readonly idleEl = $("idle-note");
 
   private engine = new TypingEngine([]);
   private nextWords: (count: number) => string[] = () => [];
@@ -77,6 +78,12 @@ export class TypingSession {
     private readonly spring: Spring,
     private readonly hooks: SessionHooks,
   ) {
+    this.resultsEl.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-action="again"]');
+      if (!button) return;
+      button.blur();
+      void this.restart();
+    });
     // time mode has to end on time even if frames stop, for example in a background tab
     setInterval(() => {
       if (this.state === "running" && this.settings.mode === "time") this.tick(performance.now());
@@ -172,8 +179,9 @@ export class TypingSession {
     this.ghostSeries =
       settings.ghost && !prefersReducedMotion ? (this.store.profile.bests[recordKey(settings)]?.series ?? null) : null;
     this.stage.ghostVisible = this.ghostSeries !== null;
-    document.body.classList.remove("focus", "show-results");
+    document.body.classList.remove("focus", "show-results", "running");
     this.state = "idle";
+    this.renderIdleNote();
     this.renderHud();
     this.setEscLabel();
     this.kick();
@@ -237,6 +245,7 @@ export class TypingSession {
     this.startedAt = now;
     this.lastKeyAt = 0;
     this.gaps = [];
+    document.body.classList.add("running");
     if (this.settings.focusMode) document.body.classList.add("focus");
     this.setEscLabel();
   }
@@ -285,6 +294,22 @@ export class TypingSession {
     }
   }
 
+  /** One quiet line next to the counter while nothing is typed: the language and what there is to beat. */
+  private renderIdleNote(): void {
+    const { settings } = this;
+    const best = this.store.profile.bests[recordKey(settings)]?.wpm;
+    const parts: (string | HTMLElement)[] = [settings.language];
+    if (settings.mode === "daily") parts.push("the same words for everyone today");
+    else if (settings.mode === "zen") parts.push("shift enter ends it");
+    else if (settings.mode === "endless") parts.push("esc ends it");
+    else if (best !== undefined) {
+      const figure = document.createElement("b");
+      figure.textContent = String(Math.round(best));
+      parts.push(figure, " wpm to beat");
+    } else parts.push("no record in this setup yet");
+    this.idleEl.replaceChildren(parts[0] as string, " · ", ...parts.slice(1));
+  }
+
   private setEscLabel(): void {
     $("esc-label").textContent =
       this.state === "running" && this.openEnded ? "finish" : this.state === "running" ? "stop" : "settings";
@@ -294,7 +319,7 @@ export class TypingSession {
     if (this.state !== "running") return;
     this.state = "done";
     this.resultShortcuts.close(performance.now());
-    document.body.classList.remove("focus", "pointer-awake");
+    document.body.classList.remove("focus", "pointer-awake", "running");
     this.stage.hideGhost();
     const { settings, engine } = this;
     const profile = this.store.profile;

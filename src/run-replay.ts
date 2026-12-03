@@ -56,10 +56,10 @@ export function buildReplay(words: string[], log: RunLog): HTMLElement {
   title.textContent = "Replay of this run";
   const play = document.createElement("button");
   play.type = "button";
-  play.className = "share";
+  play.className = "btn";
   const speed = document.createElement("button");
   speed.type = "button";
-  speed.className = "share";
+  speed.className = "btn quiet";
   const controls = document.createElement("span");
   controls.className = "replay-controls";
   controls.append(play, speed);
@@ -83,7 +83,11 @@ export function buildReplay(words: string[], log: RunLog): HTMLElement {
   let speedIndex = 0;
 
   const label = (): void => {
-    play.innerHTML = playing ? "pause" : index > 0 && index >= log.keys.length ? "again" : "<kbd>r</kbd> play";
+    play.innerHTML = playing
+      ? "pause"
+      : index > 0 && index >= log.keys.length
+        ? "again"
+        : '<kbd class="key">r</kbd> play';
     speed.textContent = `${SPEEDS[speedIndex]}×`;
   };
 

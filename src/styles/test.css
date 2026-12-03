@@ -20,7 +20,7 @@ body.show-results #typing {
 :root[data-layout="classic"] footer {
   grid-row: 2;
   justify-content: center;
-  gap: 48px;
+  gap: var(--space-3);
   padding-top: 0;
 }
 :root[data-layout="classic"] main {
@@ -28,12 +28,6 @@ body.show-results #typing {
 }
 :root[data-layout="classic"] .colophon {
   grid-row: 5;
-}
-:root[data-layout="classic"] footer .hint {
-  position: fixed;
-  left: 50%;
-  bottom: 54px;
-  transform: translateX(-50%);
 }
 :root[data-layout="classic"] #viewport {
   -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.55) 0, #000 33%);

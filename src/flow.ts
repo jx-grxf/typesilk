@@ -23,8 +23,9 @@ export class FlowMeter {
     this.lastKey = time;
   }
 
+  // quick enough that the line answers a burst within a few keys, slow enough not to flicker per key
   update(dt: number): void {
-    this.value += (this.target - this.value) * Math.min(dt * 5, 1);
+    this.value += (this.target - this.value) * Math.min(dt * 7, 1);
   }
 
   get settled(): boolean {

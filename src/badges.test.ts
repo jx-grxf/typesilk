@@ -95,7 +95,8 @@ describe("badges", () => {
 
   it("ignores zen, custom text and broken runs for skill badges", () => {
     const profile = emptyProfile();
-    expect(awardBadges(profile, run({ mode: "zen", wpm: 250 }))).toEqual([]);
-    expect(awardBadges(profile, run({ mode: "perfect", words: 100, wpm: 160, finished: false }))).toEqual([]);
+    const at = new Date(2026, 10, 1, 14);
+    expect(awardBadges(profile, run({ mode: "zen", wpm: 250 }), at)).toEqual([]);
+    expect(awardBadges(profile, run({ mode: "perfect", words: 100, wpm: 160, finished: false }), at)).toEqual([]);
   });
 });

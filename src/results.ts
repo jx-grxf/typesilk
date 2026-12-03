@@ -1,5 +1,6 @@
 import { type Badge, medal } from "./badges";
 import { type CardData, copyCard, saveCard } from "./card";
+import { prefersReducedMotion } from "./dom";
 import { renderHeatmap } from "./heatmap";
 import { levelOf, levelProgress, type RunReward } from "./profile";
 import type { RunLog } from "./replay";
@@ -37,7 +38,11 @@ export type ResultData = {
   badges: Badge[];
   /** The text and every key of the run; null in zen, where there is no text to replay against. */
   replay: { words: string[]; log: RunLog } | null;
+  /** Where the run stands among everyone's in the same setup, when the server knows. */
+  percentile?: Percentile | null;
 };
+
+export type Percentile = { topPercent: number; total: number; boardRank?: number | null };
 
 function unlocked(badges: Badge[]): HTMLElement {
   const wrap = document.createElement("section");
@@ -67,11 +72,12 @@ export function shareResult(action: "copy" | "save"): Promise<void> | null {
   return action === "copy" ? copyCard(currentCard) : saveCard(currentCard);
 }
 
-function actionButton(label: string, done: string, action: "copy" | "save"): HTMLButtonElement {
+function actionButton(label: string, key: string, done: string, action: "copy" | "save"): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "share";
-  button.textContent = label;
+  button.className = "btn share";
+  const idle = `<kbd class="key">${key}</kbd> ${label}`;
+  button.innerHTML = idle;
   button.addEventListener("click", () => {
     button.blur();
     shareResult(action)
@@ -83,7 +89,7 @@ function actionButton(label: string, done: string, action: "copy" | "save"): HTM
       })
       .finally(() =>
         setTimeout(() => {
-          button.textContent = label;
+          button.innerHTML = idle;
         }, 1600),
       );
   });
@@ -91,9 +97,8 @@ function actionButton(label: string, done: string, action: "copy" | "save"): HTM
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-const WIDTH = 1200;
-const HEIGHT = 170;
-const PAD = { left: 36, right: 6, top: 10, bottom: 24 };
+const HEIGHT = 180;
+const PAD = { left: 36, right: 8, top: 14, bottom: 26 };
 
 function svg<K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -111,12 +116,26 @@ function niceMax(value: number): number {
 
 type ChartLabels = { title: string; description: string; tick(i: number): string; point(i: number): string };
 
+/**
+ * A line of words per minute you can read point by point: move the pointer over it, or click it
+ * and use the arrow keys. A hairline cursor and a dot follow on --spring-snappy, and the caption
+ * reads out the exact point; it goes back to the summary when you leave.
+ */
 export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
   const wrap = document.createElement("figure");
   wrap.className = "chart";
-  const title = document.createElement("figcaption");
+  const caption = document.createElement("figcaption");
+  const title = document.createElement("span");
+  title.className = "chart-title";
   title.textContent = labels.title;
-  const root = svg("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "img", "aria-label": labels.description });
+  const readout = document.createElement("span");
+  readout.className = "chart-readout";
+  readout.setAttribute("aria-hidden", "true");
+  caption.append(title, readout);
+
+  // drawn at about the width it will show at, so the labels keep their size on a phone too
+  const WIDTH = Math.round(Math.min(1200, Math.max(340, window.innerWidth - 40)));
+  const root = svg("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "aria-label": labels.description });
   const plotW = WIDTH - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const max = niceMax(Math.max(...series));
@@ -135,7 +154,7 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
     const last = index === series.length - 1;
     const label = svg("text", {
       x: xAt(index),
-      y: HEIGHT - 5,
+      y: HEIGHT - 6,
       "text-anchor": index === 0 ? "start" : last ? "end" : "middle",
       class: "axis",
     });
@@ -145,31 +164,65 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
 
   const d = series.map((v, i) => `${i ? "L" : "M"}${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`).join("");
   const line = svg("path", { d, class: "line", pathLength: 1 });
-  const cross = svg("line", { y1: PAD.top, y2: PAD.top + plotH, class: "cross" });
-  const dot = svg("circle", { r: 5, class: "dot" });
-  root.append(line, cross, dot);
+  const cursor = svg("g", { class: "cursor" });
+  cursor.append(svg("line", { x1: 0, x2: 0, y1: PAD.top, y2: PAD.top + plotH, class: "cross" }));
+  const dot = svg("circle", { r: 5.5, class: "dot" });
+  root.append(line, cursor, dot);
 
-  const tip = document.createElement("div");
-  tip.className = "tip";
-  wrap.append(title, root, tip);
+  const average = series.reduce((sum, v) => sum + v, 0) / series.length;
+  const peak = Math.max(...series);
+  const summary = `average ${Math.round(average)} · peak ${Math.round(peak)} wpm`;
+  readout.textContent = summary;
 
-  const hit = svg("rect", { x: PAD.left, y: 0, width: plotW, height: HEIGHT, fill: "transparent" });
-  root.append(hit);
-  hit.addEventListener("pointermove", (event) => {
+  // pointer and keys scrub through the points; the role makes it a control a screen reader can step through
+  root.setAttribute("role", "slider");
+  root.setAttribute("tabindex", "0");
+  root.setAttribute("aria-valuemin", "1");
+  root.setAttribute("aria-valuemax", String(series.length));
+  let index = -1;
+  const show = (at: number): void => {
+    index = Math.max(0, Math.min(series.length - 1, at));
+    const value = series[index] ?? 0;
+    cursor.style.transform = `translateX(${xAt(index)}px)`;
+    dot.style.transform = `translate(${xAt(index)}px, ${yAt(value)}px)`;
+    readout.innerHTML = `<span>${labels.point(index)}</span><b>${Math.round(value)}</b> wpm`;
+    root.setAttribute("aria-valuenow", String(index + 1));
+    root.setAttribute("aria-valuetext", `${labels.point(index)}, ${Math.round(value)} words per minute`);
+    wrap.classList.add("hover");
+  };
+  const leave = (): void => {
+    wrap.classList.remove("hover");
+    readout.textContent = summary;
+  };
+  const fromPointer = (event: PointerEvent): number => {
     const rect = root.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * WIDTH;
-    const index = Math.max(0, Math.min(series.length - 1, Math.round(((x - PAD.left) / plotW) * (series.length - 1))));
-    const value = series[index] ?? 0;
-    cross.setAttribute("x1", String(xAt(index)));
-    cross.setAttribute("x2", String(xAt(index)));
-    dot.setAttribute("cx", String(xAt(index)));
-    dot.setAttribute("cy", String(yAt(value)));
-    tip.innerHTML = `<b>${Math.round(value)} wpm</b><span>${labels.point(index)}</span>`;
-    tip.style.transform = `translate(${(xAt(index) / WIDTH) * rect.width}px, ${(yAt(value) / HEIGHT) * rect.height}px)`;
-    wrap.classList.add("hover");
+    return Math.round(((x - PAD.left) / plotW) * (series.length - 1));
+  };
+  root.addEventListener("pointermove", (event) => show(fromPointer(event)));
+  root.addEventListener("pointerdown", (event) => show(fromPointer(event)));
+  root.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse" && document.activeElement !== root) leave();
   });
-  hit.addEventListener("pointerleave", () => wrap.classList.remove("hover"));
+  root.addEventListener("focus", () => show(index < 0 ? series.length - 1 : index));
+  root.addEventListener("blur", leave);
+  root.addEventListener("keydown", (event) => {
+    const moves: Record<string, number> = {
+      ArrowLeft: index - 1,
+      ArrowRight: index + 1,
+      ArrowDown: index - 1,
+      ArrowUp: index + 1,
+      Home: 0,
+      End: series.length - 1,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    show(next);
+  });
 
+  wrap.append(caption, root);
   const details = document.createElement("details");
   const rows = series.map((v, i) => `<tr><td>${labels.point(i)}</td><td>${Math.round(v)}</td></tr>`).join("");
   details.innerHTML = `<summary>view as table</summary><table><thead><tr><th>point</th><th>wpm</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -177,14 +230,52 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
   return wrap;
 }
 
-function stat(label: string, value: string): HTMLElement {
+function stat(label: string, value: string, note = ""): HTMLElement {
   const node = document.createElement("div");
   node.className = "stat";
-  node.innerHTML = `<span class="stat-label">${label}</span><span class="stat-value">${value}</span>`;
+  node.innerHTML = `<span class="stat-label">${label}${note ? `<small>${note}</small>` : ""}</span><span class="stat-value">${value}</span>`;
   return node;
 }
 
+const number = new Intl.NumberFormat("en-GB");
+
+/**
+ * Fills the standing slot on the results page. The server may answer after the page is drawn,
+ * so this can be called again later; null or undefined leaves the slot empty.
+ */
+export function showPercentile(
+  root: HTMLElement,
+  percentile: Percentile | null | undefined,
+  boardHref = "/daily?board=all-time",
+): void {
+  const slot = root.querySelector<HTMLElement>(".percentile-slot");
+  if (!slot) return;
+  if (!percentile || percentile.total <= 0) {
+    slot.replaceChildren();
+    slot.hidden = true;
+    return;
+  }
+  const top = Math.max(1, Math.round(percentile.topPercent));
+  const row = stat("standing", `top ${top}%`, `of ${number.format(percentile.total)} runs`);
+  row.classList.add("run-percentile");
+  if (percentile.boardRank) {
+    const label = row.querySelector(".stat-label");
+    if (label) {
+      const board = document.createElement("a");
+      board.href = boardHref;
+      board.textContent = `#${percentile.boardRank} all time`;
+      label.append(" · ", board);
+    }
+  }
+  slot.hidden = false;
+  slot.replaceChildren(row);
+}
+
 function countUp(node: HTMLElement, target: number): void {
+  if (prefersReducedMotion) {
+    node.textContent = String(target);
+    return;
+  }
   const spring = new Spring(0, 90, 18);
   spring.target = target;
   let last = performance.now();
@@ -198,18 +289,32 @@ function countUp(node: HTMLElement, target: number): void {
   requestAnimationFrame(frame);
 }
 
-function badgeText(data: ResultData): string {
+/** A sentence for what the number alone doesn't say; the comparison with your best has its own tag. */
+function badgeText(data: ResultData): string | null {
   const { reward, failedAt, daily } = data;
   if (daily?.first) return `Daily #${daily.number} done. Same words for everyone today.`;
   if (daily)
     return `Practice run. Your first try at daily #${daily.number} was ${Math.round(daily.firstWpm ?? 0)} wpm.`;
   if (failedAt) return `Broken at word ${failedAt.word} of ${failedAt.total}.`;
   if (!data.counted) return "not counted";
-  if (reward.isBest) return `New best, up ${Math.round(data.wpm - (reward.previousBest ?? 0))} wpm.`;
   if (reward.previousBest === null) {
-    return reward.recorded ? "First run. Your ghost is ready." : "Too short to count as a record.";
+    return reward.recorded ? "First run in this setup. Your ghost is ready." : "Too short to count as a record.";
   }
-  return `${Math.round(reward.previousBest - data.wpm)} wpm from your best.`;
+  return null;
+}
+
+/** "new best +4" in the accent, or how far this run sits from the record in this setup. */
+function bestTag(data: ResultData): HTMLElement | null {
+  const { reward } = data;
+  if (!data.counted || data.daily || data.failedAt || reward.previousBest === null) return null;
+  const delta = Math.round(data.wpm - reward.previousBest);
+  const tag = document.createElement("span");
+  tag.className = `best-tag${reward.isBest ? " best" : ""}`;
+  if (reward.isBest) tag.innerHTML = `new best <b>+${Math.max(delta, 1)}</b>`;
+  else if (delta === 0) tag.textContent = "level with your best";
+  else tag.innerHTML = `<b>−${Math.abs(delta)}</b> vs best ${Math.round(reward.previousBest)}`;
+  tag.title = `Your best in ${data.setup} was ${Math.round(reward.previousBest)} wpm`;
+  return tag;
 }
 
 export function renderResults(root: HTMLElement, data: ResultData): void {
@@ -220,6 +325,9 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
 
   const headline = document.createElement("div");
   headline.className = "headline";
+  const eyebrow = document.createElement("p");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = data.setup;
   const hero = document.createElement("div");
   hero.className = `hero ${data.reward.isBest ? "best" : ""}`;
   const number = document.createElement("span");
@@ -227,16 +335,28 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   number.textContent = "0";
   const unit = document.createElement("span");
   unit.className = "hero-unit";
-  unit.textContent = "wpm";
+  unit.innerHTML = "wpm<small>net</small>";
+  unit.title = "Net words per minute: correct letters of finished words, five to a word";
   hero.append(number, unit);
-  const badge = document.createElement("p");
-  badge.className = "badge";
-  badge.textContent = badgeText(data);
-  if (!data.counted && !data.daily && !data.failedAt) {
-    badge.classList.add("quiet");
-    badge.title = "Too fast or too even for a person typing, so it sets no record.";
+  headline.append(eyebrow, hero);
+  const tag = bestTag(data);
+  const sentence = badgeText(data);
+  if (tag || sentence) {
+    const line = document.createElement("div");
+    line.className = "verdict";
+    if (tag) line.append(tag);
+    if (sentence) {
+      const badge = document.createElement("p");
+      badge.className = "badge";
+      badge.textContent = sentence;
+      if (!data.counted && !data.daily && !data.failedAt) {
+        badge.classList.add("quiet");
+        badge.title = "Too fast or too even for a person typing, so it sets no record.";
+      }
+      line.append(badge);
+    }
+    headline.append(line);
   }
-  headline.append(hero, badge);
   if (data.source) {
     const source = document.createElement("p");
     source.className = "source";
@@ -246,19 +366,24 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
 
   const stats = document.createElement("div");
   stats.className = "stats";
+  const percentile = document.createElement("div");
+  percentile.className = "percentile-slot";
+  percentile.hidden = true;
   stats.append(
+    percentile,
     stat("accuracy", `${Math.round(data.accuracy)}%`),
-    stat("raw", String(Math.round(data.raw))),
+    stat("raw", `${Math.round(data.raw)}<small>wpm</small>`, "every key, mistakes too"),
     stat("consistency", `${Math.round(data.consistency)}%`),
     stat("time", `${Math.round(data.seconds)}s`),
   );
   top.append(headline, stats);
+  showPercentile(stats, data.percentile);
 
   const coach = document.createElement("div");
   coach.className = "coach";
   if (data.weakKeys.length > 0) {
     const caps = data.weakKeys.map((key) => `<b>${key}</b>`).join(" ");
-    coach.innerHTML = `<p>Your weakest keys are ${caps}. <kbd>t</kbd> trains them.</p>`;
+    coach.innerHTML = `<p>Your weakest keys are ${caps}. <kbd class="key">t</kbd> trains them.</p>`;
   } else {
     coach.innerHTML = "<p>Your weak keys show up after a few runs.</p>";
   }
@@ -294,13 +419,18 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
     }),
   );
 
+  // what to do next is a row of real buttons; the session listens for data-action="again"
   const again = document.createElement("div");
   again.className = "again";
-  again.innerHTML = "<span><kbd>tab</kbd> one more</span>";
+  const next = document.createElement("button");
+  next.type = "button";
+  next.className = "btn primary large";
+  next.dataset.action = "again";
+  next.innerHTML = '<kbd class="key">tab</kbd> one more';
   const share = document.createElement("span");
   share.className = "share-row";
-  share.append(actionButton("copy image", "copied", "copy"), actionButton("save image", "saved", "save"));
-  again.append(share);
+  share.append(actionButton("copy image", "c", "copied", "copy"), actionButton("save image", "s", "saved", "save"));
+  again.append(next, share);
   currentCard = {
     wpm: data.wpm,
     accuracy: data.accuracy,
@@ -339,28 +469,8 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   }
   parts.forEach((part, i) => {
     part.classList.add("rise");
-    part.style.animationDelay = `${i * 60}ms`;
+    part.style.animationDelay = `${i * 70}ms`;
   });
   root.append(...parts);
   countUp(number, Math.round(data.wpm));
-}
-
-/** Where the run lands among everyone's on the same setup, added once the server answers. */
-export function showPercentile(
-  root: HTMLElement,
-  percentile: { topPercent: number; total: number; boardRank?: number | null } | null,
-  boardHref = "/daily?board=all-time",
-): void {
-  if (!percentile) return;
-  const line = document.createElement("p");
-  line.className = "daily-rank run-percentile";
-  const runs = percentile.total === 1 ? "1 run" : `${percentile.total.toLocaleString("en")} runs`;
-  line.textContent = `Top ${percentile.topPercent}% of ${runs} on this setup.`;
-  if (percentile.boardRank) {
-    const board = document.createElement("a");
-    board.href = boardHref;
-    board.textContent = `#${percentile.boardRank} all time`;
-    line.append(" New best on the board, ", board, ".");
-  }
-  root.querySelector(".headline")?.append(line);
 }

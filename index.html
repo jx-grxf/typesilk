@@ -38,28 +38,51 @@
     </script>
   </head>
   <body>
-    <header class="chrome">
+    <header class="chrome top">
       <h1 class="visually-hidden">typesilk typing test</h1>
       <a class="logo" id="home-link" href="/">typesilk</a>
-      <nav class="play" aria-label="play">
+      <nav class="play nav-pills" aria-label="typesilk">
+        <a id="type-link" href="/" aria-current="page">type</a>
         <button id="daily-link" type="button"></button>
-        <a id="race-link" href="/race">race a friend</a>
+        <a id="race-link" href="/race">race</a>
+        <a id="board-link" href="/daily">leaderboard</a>
+        <a id="stats-link" href="/stats">stats</a>
       </nav>
       <div class="meta">
-        <a id="profile-link" href="/me" aria-label="your profile">
-          <span id="streak"><svg class="flame" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg><b></b></span>
-          <span id="goal" hidden><span class="goal-track"><span class="goal-fill"></span></span></span>
-          <span id="level"><b></b><span class="level-track"><span class="level-fill"></span></span></span>
+        <div class="tools" role="group" aria-label="quick settings">
+          <button id="theme-button" class="btn quiet icon" type="button" aria-label="theme" title="Theme">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path class="fill" d="M10 3a7 7 0 0 0 0 14z" /></svg>
+          </button>
+          <button id="sound-button" class="btn quiet icon" type="button" aria-pressed="true" aria-label="keyboard sound" title="Keyboard sound">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5h3l4-3.5v12l-4-3.5h-3z" /><path class="waves" d="M13.5 7.2a4 4 0 0 1 0 5.6M15.6 5a7 7 0 0 1 0 10" /><path class="mute" d="M13.5 7.5l4 5m0-5l-4 5" /></svg>
+          </button>
+          <button id="palette-button" class="btn quiet" type="button" aria-label="commands" title="Commands"><kbd class="key palette-key">ctrl k</kbd></button>
+          <button id="open-settings" class="btn quiet" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8m4 0h2M3 14h2m4 0h8" /><circle cx="13" cy="6" r="2" /><circle cx="7" cy="14" r="2" /></svg>
+            <span>settings</span>
+          </button>
+        </div>
+        <a id="profile-button" class="chip" href="/me" aria-label="your profile">
+          <span class="chip-face">
+            <span id="goal" class="goal-ring" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="goal-track" cx="20" cy="20" r="19" /><circle class="goal-fill" cx="20" cy="20" r="19" pathLength="100" /></svg></span>
+            <span class="mini-avatar" aria-hidden="true">Y</span>
+          </span>
+          <span class="chip-text">
+            <span class="profile-label">profile</span>
+            <span class="chip-meta">
+              <span id="level"><b></b></span>
+              <span id="streak"><svg class="flame" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg><b></b></span>
+            </span>
+            <span class="level-track" aria-hidden="true"><span class="level-fill"></span></span>
+          </span>
         </a>
-        <a id="profile-button" href="/me" aria-label="your profile"><span class="mini-avatar" aria-hidden="true">Y</span><span class="profile-label">profile</span></a>
-        <button id="open-settings" type="button">settings</button>
       </div>
     </header>
 
     <main id="main">
       <section id="typing">
         <div id="combo" aria-hidden="true"></div>
-        <div id="anchor"><div id="hud"></div><div id="live" aria-hidden="true"></div></div>
+        <div id="anchor"><div id="hud"></div><div id="live" aria-hidden="true"></div><p id="idle-note"></p></div>
         <div id="viewport">
           <div id="scroller">
             <div id="words"></div>
@@ -73,33 +96,44 @@
       <section id="profile" aria-label="your typing"></section>
       <section id="touch-note">
         <p class="touch-title">typesilk needs a keyboard.</p>
-        <p class="touch-text">Connect one to your phone or tablet and press any key, or open this page on a computer. Your account and the leaderboard work here.</p>
-        <p class="touch-links"><a href="/daily">Daily leaderboard</a><a href="/me" id="touch-profile">Your profile</a></p>
+        <p class="touch-text">Connect one to your phone or tablet and press any key, or open this page on a computer. The leaderboard, races and your profile work here.</p>
+        <nav class="touch-links" aria-label="open on this device">
+          <a class="btn primary large" href="/daily">Daily leaderboard</a>
+          <a class="btn large" href="/me" id="touch-profile">Your profile</a>
+          <a class="btn large" href="/race">Race a friend</a>
+          <a class="btn quiet large" href="/about">About typesilk</a>
+        </nav>
       </section>
       <noscript><p>typesilk is a typing test that runs in your browser and needs JavaScript. <a href="/about">Read what it does.</a></p></noscript>
     </main>
 
-    <footer class="chrome">
+    <footer class="chrome setup">
       <nav id="controls-left" aria-label="test setup"></nav>
-      <div class="hint"><kbd>tab</kbd> restart &nbsp; <kbd>esc</kbd> <span id="esc-label">settings</span> &nbsp; <kbd class="palette-key">ctrl k</kbd> commands</div>
       <nav id="controls-right" aria-label="language"></nav>
     </footer>
     <div class="colophon chrome">
-      <span><a href="https://johannesgrof.me">Johannes Grof</a> &middot; <a href="https://github.com/jx-grxf/typesilk">github</a> &middot; <a href="/daily">leaderboard</a> &middot; <a href="/race">race</a> &middot; <a href="/about">about</a> &middot; <a href="/de" hreflang="de" lang="de">deutsch</a> &middot; <a href="/privacy">privacy</a> &middot; <a href="/impressum">imprint</a></span>
-      <span class="hint-short"><kbd>tab</kbd> restart &nbsp; <kbd class="palette-key">ctrl k</kbd> commands</span>
-      <a id="version" href="https://github.com/jx-grxf/typesilk/releases"></a>
+      <p class="hint"><kbd class="key">tab</kbd> restart <kbd class="key">esc</kbd> <span id="esc-label">settings</span> <kbd class="key palette-key">ctrl k</kbd> commands</p>
+      <nav class="colophon-links" aria-label="about typesilk">
+        <a href="/about">about</a>
+        <a href="/de" hreflang="de" lang="de">deutsch</a>
+        <a href="https://github.com/jx-grxf/typesilk">github</a>
+        <a href="/privacy">privacy</a>
+        <a href="/impressum">imprint</a>
+        <a href="https://johannesgrof.me">Johannes Grof</a>
+        <a id="version" href="https://github.com/jx-grxf/typesilk/releases"></a>
+      </nav>
     </div>
 
     <div id="backdrop"></div>
     <aside id="panel" aria-label="settings" inert>
-      <div class="panel-head"><h2>Settings</h2><button id="close-settings" type="button">close</button></div>
+      <div class="panel-head"><h2>Settings</h2><button id="close-settings" class="btn quiet" type="button">close <kbd class="key">esc</kbd></button></div>
       <div id="panel-body"></div>
     </aside>
 
     <div id="palette" aria-label="commands" inert>
       <input id="palette-input" type="text" placeholder="search settings and actions" autocomplete="off" spellcheck="false" aria-label="search commands" aria-controls="palette-list" />
       <div id="palette-list" role="listbox"><span id="palette-hl" aria-hidden="true"></span></div>
-      <div class="pal-foot"><span><kbd>&uarr;&darr;</kbd> choose</span><span><kbd>enter</kbd> run</span><span><kbd>esc</kbd> close</span></div>
+      <div class="pal-foot"><span><kbd class="key">&uarr;&darr;</kbd> choose</span><span><kbd class="key">enter</kbd> run</span><span><kbd class="key">esc</kbd> close</span></div>
     </div>
 
     <div id="custom" role="dialog" aria-label="your own text" inert>
@@ -109,8 +143,8 @@
         <button id="custom-shuffle" class="toggle-word" type="button" aria-pressed="false">shuffle words</button>
         <span id="custom-count"></span>
         <span class="custom-actions">
-          <button id="custom-cancel" type="button">cancel</button>
-          <button id="custom-start" type="button"><kbd id="custom-key">ctrl enter</kbd> start</button>
+          <button id="custom-cancel" class="btn quiet" type="button">cancel</button>
+          <button id="custom-start" class="btn primary" type="button"><kbd id="custom-key" class="key">ctrl enter</kbd> start</button>
         </span>
       </div>
     </div>

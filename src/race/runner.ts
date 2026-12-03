@@ -25,6 +25,7 @@ export class RaceRunner {
     this.root.querySelector<HTMLElement>("#flow-line")!,
   );
   private readonly hud = this.root.querySelector<HTMLElement>("#hud")!;
+  private readonly count = this.root.querySelector<HTMLElement>(".race-count")!;
   private readonly recorder = new RunRecorder();
   private readonly sound = new Sound();
   private readonly flow = new FlowMeter();
@@ -93,18 +94,44 @@ export class RaceRunner {
     this.hud.classList.add("counting");
     clearInterval(this.countdownTimer);
     const end = performance.now() + startsIn;
+    let shown = "";
     const tick = (): void => {
       const left = Math.ceil((end - performance.now()) / 1000);
-      this.hud.textContent = left > 0 ? String(left) : "go";
+      const text = left > 0 ? String(left) : "go";
+      this.hud.textContent = text;
+      if (text !== shown) {
+        shown = text;
+        this.beat(text);
+      }
       if (left <= 0) clearInterval(this.countdownTimer);
     };
     tick();
     this.countdownTimer = window.setInterval(tick, 100);
   }
 
+  /** Each second of the countdown lands as a large figure over the text and lets go of it. */
+  private beat(text: string): void {
+    this.count.textContent = text;
+    this.count.classList.toggle("go", text === "go");
+    if (prefersReducedMotion) {
+      this.count.style.opacity = "1";
+      return;
+    }
+    this.count.animate(
+      [
+        { opacity: 0, transform: "translate(-50%, -50%) scale(1.35)" },
+        { opacity: 1, transform: "translate(-50%, -50%) scale(1)", offset: 0.25 },
+        { opacity: 1, transform: "translate(-50%, -50%) scale(0.96)", offset: 0.75 },
+        { opacity: 0, transform: "translate(-50%, -50%) scale(0.9)" },
+      ],
+      { duration: 980, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" },
+    );
+  }
+
   stopCountdown(): void {
     clearInterval(this.countdownTimer);
     this.hud.classList.remove("counting");
+    if (prefersReducedMotion) this.count.style.opacity = "0";
   }
 
   /** Handles a key while racing. Returns false for keys that aren't part of the run. */
@@ -208,7 +235,7 @@ export class RaceRunner {
 function buildStageRoot(): HTMLElement {
   const root = document.createElement("div");
   root.className = "race-stage";
-  root.innerHTML = `<div id="anchor"><div id="hud"></div></div>
+  root.innerHTML = `<div class="race-count" aria-hidden="true"></div><div id="anchor"><div id="hud"></div></div>
     <div id="viewport"><div id="scroller"><div id="words"></div><div id="ghost" aria-hidden="true"></div><div id="caret" aria-hidden="true"></div></div></div>
     <div id="flow-track" aria-hidden="true"><div id="flow-line"></div></div>`;
   root.hidden = true;

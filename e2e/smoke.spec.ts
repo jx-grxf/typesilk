@@ -17,7 +17,8 @@ async function openApp(page: Page, settings: Record<string, unknown> = {}): Prom
   );
   await page.goto("/");
   await expect(page.locator("body")).toHaveClass(/ready/);
-  await expect(page.locator("#words")).toContainText("hello");
+  const custom = (settings.mode ?? "custom") === "custom";
+  if (custom) await expect(page.locator("#words")).toContainText(String(settings.customText ?? "hello").split(" ")[0]!);
 }
 
 test("types a short test to the results", async ({ page }) => {
@@ -28,6 +29,121 @@ test("types a short test to the results", async ({ page }) => {
   await expect(page.locator("#results")).toContainText(/wpm/i);
   await expect(page.locator("#results")).toContainText("100%");
   expect(errors).toEqual([]);
+});
+
+test("the one-more button starts a fresh test from the results", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page);
+  await page.keyboard.type("hello world", { delay: 40 });
+  await expect(page.locator("body")).toHaveClass(/show-results/);
+  await page.locator('#results [data-action="again"]').click();
+  await expect(page.locator("body")).not.toHaveClass(/show-results/);
+  await expect(page.locator("#idle-note")).toContainText("english");
+  expect(errors).toEqual([]);
+});
+
+test("the speed chart follows the pointer and the arrow keys", async ({ page }) => {
+  const errors = watchErrors(page);
+  const text = "the quick brown fox jumps over the lazy dog";
+  await openApp(page, { customText: text });
+  await page.keyboard.type(text, { delay: 95 });
+  await expect(page.locator("body")).toHaveClass(/show-results/);
+
+  const chart = page.locator("#results .chart").first();
+  const svg = chart.locator("svg");
+  const readout = chart.locator(".chart-readout");
+  await svg.scrollIntoViewIfNeeded();
+  await expect(readout).toContainText("average");
+
+  const box = await svg.boundingBox();
+  if (!box) throw new Error("chart has no box");
+  await svg.hover({ position: { x: box.width * 0.98, y: box.height / 2 } });
+  await expect(chart).toHaveClass(/hover/);
+  await expect(readout).toContainText(/second \d+/);
+  await expect(readout).toContainText("wpm");
+  const last = await svg.getAttribute("aria-valuenow");
+  expect(Number(last)).toBeGreaterThanOrEqual(2);
+
+  await svg.click({ position: { x: box.width * 0.98, y: box.height / 2 } });
+  await page.keyboard.press("ArrowLeft");
+  await expect(svg).toHaveAttribute("aria-valuenow", String(Number(last) - 1));
+  await page.keyboard.press("Home");
+  await expect(svg).toHaveAttribute("aria-valuenow", "1");
+  await expect(readout).toContainText("second 1");
+  expect(errors).toEqual([]);
+});
+
+test("specialty modes live in a menu next to the main ones", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page, { mode: "time" });
+  const more = page.locator("#more-modes");
+  const menu = page.locator(".menu.mode-menu");
+  await expect(more).toHaveText(/more/);
+
+  await more.click();
+  await expect(menu).toHaveClass(/open/);
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(menu).not.toHaveClass(/open/);
+  await expect(more).toBeFocused();
+
+  await more.click();
+  await menu.getByRole("menuitemradio", { name: /zen/ }).click();
+  await expect(menu).not.toHaveClass(/open/);
+  await expect(more).toHaveText(/zen/);
+  const mode = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}").mode);
+  expect(mode).toBe("zen");
+
+  // the first key of a run puts an open menu away and still counts
+  await page.locator(".mode-seg button", { hasText: "words" }).click();
+  await expect(page.locator("#hud")).toHaveText("0/50");
+  await more.click();
+  await expect(menu).toHaveClass(/open/);
+  await page.keyboard.type("h");
+  await expect(menu).not.toHaveClass(/open/);
+  await expect(page.locator("body")).toHaveClass(/running/);
+  expect(errors).toEqual([]);
+});
+
+test("the top bar switches theme and sound in one click each", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page);
+  await page.locator("#theme-button").click();
+  const menu = page.locator(".menu.theme-menu");
+  await expect(menu).toHaveClass(/open/);
+  await expect(menu.getByRole("menuitemradio", { name: /rosso/ })).toBeDisabled();
+  await menu.getByRole("menuitemradio", { name: /forest/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "forest");
+  const theme = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}").theme);
+  expect(theme).toBe("forest");
+
+  const sound = page.locator("#sound-button");
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  const on = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}").sound);
+  expect(on).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("liquid glass is on by default and turns off in the settings", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page);
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
+  await page.locator("#open-settings").click();
+  const row = page.locator("#panel .row", { hasText: "Liquid glass" });
+  await row.getByRole("button", { name: "off" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "off");
+  const glass = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}").glass);
+  expect(glass).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("the subpages read the glass setting before their first paint", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ glass: false })));
+  await page.goto("/daily");
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "off");
 });
 
 test("opens settings, then switches theme from the command palette", async ({ page }) => {
@@ -114,4 +230,54 @@ test("a ranked setup still runs offline, without a ticket", async ({ page }) => 
   await expect(page.locator("body")).toHaveClass(/show-results/);
   await expect(page.locator(".run-percentile")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a pasted race link becomes the room code", async ({ page }) => {
+  await page.goto("/race");
+  const input = page.locator(".race-code-input");
+  await input.fill("https://typesilk.com/race/k7p2qx");
+  await expect(input).toHaveValue("K7P2QX");
+  await expect(page.locator(".race-join button[type=submit]")).toBeEnabled();
+  await input.press("Enter");
+  await page.waitForURL(/\/race\/K7P2QX$/);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+
+  /** Nothing on the page may be wider than the screen. */
+  async function fitsTheScreen(page: Page): Promise<void> {
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+
+  test("home explains the keyboard and still reaches the rest of the site", async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ sound: false })));
+    await page.goto("/");
+    await expect(page.locator("body")).toHaveClass(/touch/);
+    const note = page.locator("#touch-note");
+    await expect(note).toBeVisible();
+    for (const href of ["/daily", "/me", "/race", "/about"]) {
+      await expect(note.locator(`a[href="${href}"]`)).toBeVisible();
+    }
+    await expect(page.locator("#typing")).toBeHidden();
+    await fitsTheScreen(page);
+
+    await page.locator("#theme-button").tap();
+    await page.locator(".menu.theme-menu").getByRole("menuitemradio", { name: /paper/ }).tap();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
+    expect(errors).toEqual([]);
+  });
+
+  for (const path of ["/daily", "/race", "/stats", "/about"]) {
+    test(`${path} fits the screen`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.goto(path);
+      await expect(page.locator(".page-head")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await fitsTheScreen(page);
+      expect(errors).toEqual([]);
+    });
+  }
 });

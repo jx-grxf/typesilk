@@ -96,9 +96,9 @@ function render(root: HTMLElement, data: PublicProfile): void {
   parts.push(records);
 
   const cta = el("p", "public-cta");
-  const test = el("a", "", "Take the typing test");
+  const test = el("a", "btn primary large", "Take the typing test");
   test.href = "/";
-  const race = el("a", "", `Race ${name}`);
+  const race = el("a", "btn large", `Race ${name}`);
   race.href = "/race";
   cta.append(test, race);
   parts.push(cta);
