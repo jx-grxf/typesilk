@@ -1,7 +1,8 @@
 import { clearSession, currentUser, enabledProviders, sessionToken, type SessionUser } from "./auth";
-import { fail, json, readJson, sha256, type Env } from "./http";
-import { validDisplayName, validUsername } from "./names";
+import { fail, json, sha256, type Env } from "./http";
+import { validUsername } from "./names";
 import { forgetPublicProfile } from "./public";
+import { namesBody, parseBody } from "./schemas";
 
 type PublicUser = { id: string; username: string | null; displayName: string | null; publicProfile: boolean };
 
@@ -15,10 +16,10 @@ export async function readMe(request: Request, env: Env): Promise<Response> {
 }
 
 export async function updateNames(request: Request, env: Env, user: SessionUser): Promise<Response> {
-  const body = await readJson(request);
-  if (!body) return fail("bad_request", 400);
-  const displayName = validDisplayName(body.displayName);
-  if (!displayName) return fail("bad_display_name", 400);
+  const parsed = await parseBody(request, namesBody);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
+  const displayName = body.displayName;
   let username = user.username;
   if (!username) {
     username = validUsername(body.username);

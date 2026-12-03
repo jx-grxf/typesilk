@@ -1,116 +1,97 @@
+import { Hono } from "hono";
 import { deleteAccount, logout, readMe, updateNames } from "./account";
-import { adminPage, handleAdminApi, isAdminApi, isAdminPage } from "./admin";
-import { currentUser, handleAuth, type Provider, type SessionUser } from "./auth";
+import { handleAuth, type Provider } from "./auth";
 import { isLanguage, issueTicket, readBoard, submitRun } from "./daily";
-import { clientKey, fail, type Env } from "./http";
+import { fail, type Env } from "./http";
+import {
+  adminApiGate,
+  adminPageGate,
+  type AppContext,
+  type AppEnv,
+  methodNotAllowed,
+  originGuard,
+  rateLimit,
+  rawPath,
+  signedIn,
+  signInEnabled,
+  under,
+} from "./middleware";
+import { publicProfilePage, racePage } from "./pages";
 import { handleProfile } from "./profile";
 import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
-import { deviceCookie, raceDevice } from "./timeouts";
 
 export { RaceRoom } from "./race";
 
-type SignedInRoute = (request: Request, env: Env, user: SessionUser) => Promise<Response>;
+const url = (c: AppContext): URL => new URL(c.req.url);
 
-const SIGNED_IN: Record<string, SignedInRoute> = {
-  "POST /api/me": updateNames,
-  "POST /api/me/public": setPublicProfile,
-  "DELETE /api/me": deleteAccount,
-  "POST /api/daily/ticket": issueTicket,
-  "POST /api/daily/runs": submitRun,
-};
-const SIGNED_IN_PATHS = new Set([...Object.keys(SIGNED_IN).map((route) => route.split(" ")[1]), "/api/logout"]);
-
-async function handleApi(request: Request, env: Env, url: URL): Promise<Response> {
-  const path = url.pathname;
-  const method = request.method;
-
-  const reading = method === "GET" || method === "HEAD";
-  if (!reading) {
-    // a cross-site form could still reach these with a Lax cookie on some flows, the Origin check can't be faked by a page
-    if (request.headers.get("Origin") !== url.origin) return fail("forbidden", 403);
+// Hono throws when there is no context, which is how the tests call the worker
+function executionContext(c: AppContext): AppContext["executionCtx"] | undefined {
+  try {
+    return c.executionCtx;
+  } catch {
+    return undefined;
   }
-  // every read hits D1 or a provider, so reads count too, just against a roomier budget
-  const limited = await (reading ? env.RATE_LIMIT_READ : env.RATE_LIMIT).limit({ key: clientKey(request) });
-  if (!limited.success) return fail("rate_limited", 429);
-
-  if (isAdminApi(path)) return handleAdminApi(request, env, url);
-
-  const auth = path.match(/^\/api\/auth\/(github|google)(\/callback)?$/);
-  if (auth && method === "GET") {
-    return (await handleAuth(request, env, auth[1] as Provider, Boolean(auth[2]))) ?? fail("signin_off", 503);
-  }
-
-  if (path === "/api/me" && method === "GET") return readMe(request, env);
-
-  const board = path.match(/^\/api\/daily\/(\d{1,6})\/([a-z]+)$/);
-  if (board && method === "GET") {
-    if (!isLanguage(board[2])) return fail("not_found", 404);
-    return readBoard(request, env, Number(board[1]), board[2]);
-  }
-
-  if (path === "/api/profile") return handleProfile(request, env, url);
-
-  const owner = path.match(/^\/api\/u\/([a-z0-9_-]{1,20})$/i);
-  if (owner && method === "GET") return readPublicProfile(request, env, owner[1]!);
-
-  if (path === "/api/race" && method === "POST") return createRace(request, env);
-  const race = path.match(/^\/api\/race\/([A-Za-z0-9]{1,12})$/);
-  if (race && method === "GET") return joinRace(request, env, url, race[1]!.toUpperCase());
-
-  if (!SIGNED_IN_PATHS.has(path)) return fail("not_found", 404);
-  const route = SIGNED_IN[`${method} ${path}`];
-  const isLogout = path === "/api/logout" && method === "POST";
-  if (!route && !isLogout) return fail("method_not_allowed", 405);
-  if (!env.TICKET_SECRET) return fail("signin_off", 503);
-  if (isLogout) return logout(request, env);
-  const user = await currentUser(request, env);
-  if (!user) return fail("signin_required", 401);
-  // a rotating address can't buy a signed-in account more writes
-  if (!(await env.RATE_LIMIT.limit({ key: `user:${user.id}` })).success) return fail("rate_limited", 429);
-  return route!(request, env, user);
 }
 
-/** Every /u/name is the same page, which then asks the API for that name. */
-async function publicProfilePage(request: Request, env: Env, url: URL): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") return fail("method_not_allowed", 405);
-  if (!/^\/u\/[a-z0-9_-]{3,20}\/?$/i.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL("/404", url), request));
-  // this path wakes the worker, so it shares the budget of API reads
-  if (!(await env.RATE_LIMIT_READ.limit({ key: clientKey(request) })).success) return fail("rate_limited", 429);
-  const page = await env.ASSETS.fetch(new Request(new URL("/u", url), request));
-  const response = new Response(page.body, page);
-  // a profile is opt-in to be seen, not to be indexed
-  response.headers.set("X-Robots-Tag", "noindex");
-  return response;
+// Routes match the raw path, never a decoded one, so /api/%6De is not /api/me.
+const api = new Hono<AppEnv>({ getPath: rawPath }).basePath("/api");
+
+api.onError(serverError);
+api.notFound(() => fail("not_found", 404));
+api.use(originGuard, rateLimit, adminApiGate);
+
+api.get("/auth/:provider{github|google}", (c) => auth(c, false));
+api.get("/auth/:provider{github|google}/callback", (c) => auth(c, true));
+
+api.get("/me", (c) => readMe(c.req.raw, c.env));
+api.post("/me", signedIn, (c) => updateNames(c.req.raw, c.env, c.var.user));
+api.delete("/me", signedIn, (c) => deleteAccount(c.req.raw, c.env, c.var.user));
+api.all("/me", methodNotAllowed);
+
+api.post("/me/public", signedIn, (c) => setPublicProfile(c.req.raw, c.env, c.var.user));
+api.all("/me/public", methodNotAllowed);
+
+api.post("/logout", signInEnabled, (c) => logout(c.req.raw, c.env));
+api.all("/logout", methodNotAllowed);
+
+api.post("/daily/ticket", signedIn, (c) => issueTicket(c.req.raw, c.env, c.var.user));
+api.all("/daily/ticket", methodNotAllowed);
+api.post("/daily/runs", signedIn, (c) => submitRun(c.req.raw, c.env, c.var.user));
+api.all("/daily/runs", methodNotAllowed);
+api.get("/daily/:daily{[0-9]+}/:language{[a-z]+}", (c) => {
+  const { daily, language } = c.req.param();
+  if (daily.length > 6 || !isLanguage(language)) return fail("not_found", 404);
+  return readBoard(c.req.raw, c.env, Number(daily), language);
+});
+
+api.all("/profile", (c) => handleProfile(c.req.raw, c.env, url(c)));
+
+api.get("/u/:name{[A-Za-z0-9_-]+}", (c) => readPublicProfile(c.req.raw, c.env, c.req.param("name")));
+
+api.post("/race", (c) => createRace(c.req.raw, c.env));
+api.get("/race/:code{[A-Za-z0-9]+}", (c) => joinRace(c.req.raw, c.env, url(c), c.req.param("code").toUpperCase()));
+
+function serverError(error: Error): Response {
+  console.error(error);
+  return fail("server_error", 500);
 }
 
-/** Every /race/CODE is the race page, which reads the code from the address. */
-async function racePage(request: Request, env: Env, url: URL): Promise<Response> {
-  if (request.method !== "GET" && request.method !== "HEAD") return fail("method_not_allowed", 405);
-  if (!/^\/race\/[A-Za-z0-9]{6}\/?$/.test(url.pathname)) return env.ASSETS.fetch(new Request(new URL("/404", url), request));
-  if (!(await env.RATE_LIMIT_READ.limit({ key: clientKey(request) })).success) return fail("rate_limited", 429);
-  const page = await env.ASSETS.fetch(new Request(new URL("/race", url), request));
-  const response = new Response(page.body, page);
-  // a room link is for the people in it, not for search results
-  response.headers.set("X-Robots-Tag", "noindex");
-  // the socket's own answer may not set a cookie in every browser, so the page hands out the device id first
-  const device = await raceDevice(request);
-  if (device.fresh) response.headers.append("Set-Cookie", deviceCookie(device));
-  return response;
+async function auth(c: AppContext, callback: boolean): Promise<Response> {
+  const provider = c.req.param("provider") as Provider;
+  return (await handleAuth(c.req.raw, c.env, provider, callback)) ?? fail("signin_off", 503);
 }
+
+const app = new Hono<AppEnv>({ getPath: rawPath });
+
+app.onError(serverError);
+app.notFound((c) => c.env.ASSETS.fetch(c.req.raw));
+
+app.use(adminPageGate);
+app.use(under("/u/", (c) => publicProfilePage(c.req.raw, c.env, url(c))));
+app.use(under("/race/", (c) => racePage(c.req.raw, c.env, url(c))));
+app.use(under("/api/", async (c) => api.fetch(c.req.raw, c.env, executionContext(c))));
 
 export default {
-  async fetch(request, env): Promise<Response> {
-    const url = new URL(request.url);
-    if (isAdminPage(url.pathname)) return adminPage(request, env, url);
-    if (url.pathname.startsWith("/u/")) return publicProfilePage(request, env, url);
-    if (url.pathname.startsWith("/race/")) return racePage(request, env, url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    try {
-      return await handleApi(request, env, url);
-    } catch (error) {
-      console.error(error);
-      return fail("server_error", 500);
-    }
-  },
+  fetch: (request, env, ctx) => app.fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;

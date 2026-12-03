@@ -1,19 +1,17 @@
 import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
 import { currentUser } from "./auth";
-import { fail, json, readJson, type Env } from "./http";
+import { fail, json, type Env } from "./http";
 import { removedBests, withinLimits, type RemovedBest } from "./profile-limits";
+import { deviceIdSchema, parseBody, profileBody } from "./schemas";
 
 type Share = { device: string; data: string };
 type SharedProfile = { epoch: number; profile: Profile };
 
-const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // old devices fold into this one, so a long-lived account never loses runs to the limit
 const ARCHIVE = "archive";
 const MAX_DEVICES = 12;
 const MAX_PROFILE_BYTES = 256 * 1024;
-
-const isDevice = (value: unknown): value is string => typeof value === "string" && DEVICE.test(value);
 
 async function epochOf(db: D1Database, userId: string): Promise<number> {
   const row = await db.prepare("SELECT profile_epoch FROM users WHERE id = ?").bind(userId).first<{ profile_epoch: number }>();
@@ -90,12 +88,13 @@ export async function handleProfile(request: Request, env: Env, url: URL): Promi
   if (!user) return fail("signin_required", 401);
   if (method === "DELETE") return json({ epoch: await resetProfile(env.DB, user.id) });
   if (method === "GET") {
-    const device = url.searchParams.get("device");
-    if (!isDevice(device)) return fail("bad_request", 400);
-    return json(await readProfile(env.DB, user.id, device));
+    const device = deviceIdSchema.safeParse(url.searchParams.get("device"));
+    if (!device.success) return fail("bad_request", 400);
+    return json(await readProfile(env.DB, user.id, device.data));
   }
-  const body = await readJson(request, MAX_PROFILE_BYTES);
-  if (!body || !isDevice(body.device) || !Number.isInteger(body.epoch)) return fail("bad_request", 400);
-  const { stale, ...shared } = await writeProfile(env.DB, user.id, body.device, body.epoch as number, body.profile);
+  const parsed = await parseBody(request, profileBody, MAX_PROFILE_BYTES);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
+  const { stale, ...shared } = await writeProfile(env.DB, user.id, body.device, body.epoch, body.profile);
   return json(shared, stale ? 409 : 200);
 }

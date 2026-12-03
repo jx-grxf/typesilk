@@ -1,24 +1,17 @@
-import { RACE_CODE } from "../src/race-protocol";
 import type { SessionUser } from "./auth";
-import { isLanguage } from "./daily";
 import { fail, json, sameId, type Env } from "./http";
 import type { RemovedBest } from "./profile-limits";
 import { forgetPublicProfile, publicStats, shownStats } from "./public";
 import { removeFromRace } from "./race";
 import type { RoomPlayer } from "./race-registry";
+import { check, dailyFlagBody, kickBody, removeBestBody, timeoutBody } from "./schemas";
 
-export type AdminAction = (request: Request, env: Env, admin: SessionUser, body: Record<string, unknown>) => Promise<Response>;
+export type AdminAction = (request: Request, env: Env, admin: SessionUser, body: unknown) => Promise<Response>;
 
-const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const DEVICE_HASH = /^[0-9a-f]{64}$/;
-const RECORD_KEY = /^[a-z0-9:]{1,64}$/;
-const TIMEOUT_HOURS = [0, 1, 24];
 const HOUR_MS = 3600_000;
 const LIST = 200;
 const PUBLIC_PROFILES = 50;
 const BESTS_SHOWN = 8;
-
-const isUserId = (value: unknown): value is string => typeof value === "string" && USER_ID.test(value);
 
 async function log(env: Env, admin: SessionUser, action: string, target: string, detail: Record<string, unknown>): Promise<void> {
   await env.DB.prepare("INSERT INTO admin_log (at, admin_id, action, target, detail) VALUES (?, ?, ?, ?, ?)")
@@ -107,18 +100,17 @@ export async function readOverview(env: Env): Promise<Response> {
 
 /** POST /api/admin/timeout with { kind: "user" | "device", target, hours: 0 | 1 | 24 }. Zero lifts it early. */
 export const timeoutAction: AdminAction = async (_request, env, admin, body) => {
-  const { kind, target, hours } = body;
-  if (typeof hours !== "number" || !TIMEOUT_HOURS.includes(hours)) return fail("bad_request", 400);
+  const parsed = check(timeoutBody, body);
+  if (!parsed.ok) return parsed.response;
+  const { kind, target, hours } = parsed.data;
   const now = Date.now();
   const until = hours === 0 ? null : now + hours * HOUR_MS;
   if (kind === "user") {
-    if (!isUserId(target)) return fail("bad_request", 400);
     // the gate would lock its own owner out for the length of the timeout
     if (await sameId(target, admin.id)) return fail("not_allowed", 409);
     const result = await env.DB.prepare("UPDATE users SET timeout_until = ? WHERE id = ?").bind(until, target).run();
     if (!result.meta.changes) return fail("not_found", 404);
-  } else if (kind === "device") {
-    if (typeof target !== "string" || !DEVICE_HASH.test(target)) return fail("bad_request", 400);
+  } else {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM device_timeouts WHERE until <= ?").bind(now),
       until === null
@@ -128,8 +120,6 @@ export const timeoutAction: AdminAction = async (_request, env, admin, body) => 
            ON CONFLICT (device_hash) DO UPDATE SET until = excluded.until`,
         ).bind(target, until, now),
     ]);
-  } else {
-    return fail("bad_request", 400);
   }
   await log(env, admin, hours === 0 ? "lift_timeout" : "timeout", `${kind}:${target}`, { hours });
   return json({ ok: true, until });
@@ -137,8 +127,9 @@ export const timeoutAction: AdminAction = async (_request, env, admin, body) => 
 
 /** POST /api/admin/kick with { code, player }. */
 export const kickAction: AdminAction = async (_request, env, admin, body) => {
-  const { code, player } = body;
-  if (typeof code !== "string" || !RACE_CODE.test(code) || !isUserId(player)) return fail("bad_request", 400);
+  const parsed = check(kickBody, body);
+  if (!parsed.ok) return parsed.response;
+  const { code, player } = parsed.data;
   if (!(await removeFromRace(env, code, player))) return fail("not_found", 404);
   await log(env, admin, "kick", `race:${code}`, { player });
   return json({ ok: true });
@@ -146,12 +137,11 @@ export const kickAction: AdminAction = async (_request, env, admin, body) => {
 
 /** POST /api/admin/daily-flag with { user, daily, language, flagged }. */
 export const dailyFlagAction: AdminAction = async (request, env, admin, body) => {
-  const { user, daily, language, flagged } = body;
-  if (!isUserId(user) || !Number.isInteger(daily) || (daily as number) < 0 || !isLanguage(language) || typeof flagged !== "boolean") {
-    return fail("bad_request", 400);
-  }
+  const parsed = check(dailyFlagBody, body);
+  if (!parsed.ok) return parsed.response;
+  const { user, daily, language, flagged } = parsed.data;
   const result = await env.DB.prepare("UPDATE daily_runs SET flagged = ? WHERE user_id = ? AND daily = ? AND language = ?")
-    .bind(flagged ? 1 : 0, user, daily as number, language).run();
+    .bind(flagged ? 1 : 0, user, daily, language).run();
   if (!result.meta.changes) return fail("not_found", 404);
   // the board sits in the edge cache for half a minute; this makes the change show at once
   if (typeof caches !== "undefined") await caches.default.delete(new Request(new URL(`/api/daily/${daily}/${language}`, request.url)));
@@ -161,8 +151,9 @@ export const dailyFlagAction: AdminAction = async (request, env, admin, body) =>
 
 /** POST /api/admin/remove-best with { user, key }: the public best for that setup goes, at its speed and above. */
 export const removeBestAction: AdminAction = async (request, env, admin, body) => {
-  const { user, key } = body;
-  if (!isUserId(user) || typeof key !== "string" || !RECORD_KEY.test(key)) return fail("bad_request", 400);
+  const parsed = check(removeBestBody, body);
+  if (!parsed.ok) return parsed.response;
+  const { user, key } = parsed.data;
   const owner = await env.DB.prepare("SELECT username FROM users WHERE id = ?").bind(user).first<{ username: string | null }>();
   const bests = owner ? (await publicStats(env.DB, user)).bests : {};
   // a plain object answers "constructor" too, and that would be no best at all

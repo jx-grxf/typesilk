@@ -1,12 +1,12 @@
 import { plausible } from "../src/activity";
 import { dailyNumber, dailyWords } from "../src/daily";
-import { CLEAR_WORD, replay } from "../src/replay";
-import { LANGUAGES, registerWords, type Language } from "../src/words";
+import { replay } from "../src/replay";
+import { registerWords, type Language } from "../src/words";
 import { currentUser, type SessionUser } from "./auth";
-import { fail, json, readJson, sha256, type Env } from "./http";
+import { fail, json, sha256, type Env } from "./http";
+import { check, dailyLog, languageSchema, parseBody, runBody, ticketBody } from "./schemas";
 import { signTicket, verifyTicket } from "./ticket";
 
-const MAX_KEYS = 8000;
 const TICKET_MS = 26 * 3600 * 1000;
 const BOARD_SIZE = 100;
 const BOARD_CACHE_SECONDS = 30;
@@ -29,7 +29,7 @@ async function ensureWords(language: Language, request: Request, env: Env): Prom
 const loadedLists = new Set<Language>();
 
 export function isLanguage(value: unknown): value is Language {
-  return typeof value === "string" && Object.hasOwn(LANGUAGES, value);
+  return languageSchema.safeParse(value).success;
 }
 
 function isCurrentDaily(value: unknown, now: number): value is number {
@@ -38,9 +38,11 @@ function isCurrentDaily(value: unknown, now: number): value is number {
 
 export async function issueTicket(request: Request, env: Env, user: SessionUser): Promise<Response> {
   if (!user.username) return fail("username_required", 409);
-  const body = await readJson(request);
+  const parsed = await parseBody(request, ticketBody);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   const now = Date.now();
-  if (!body || !isLanguage(body.language) || !isCurrentDaily(body.daily, now)) return fail("bad_request", 400);
+  if (!isCurrentDaily(body.daily, now)) return fail("bad_request", 400);
   const ticket = await signTicket({ user: user.id, daily: body.daily, language: body.language, issuedAt: now }, env.TICKET_SECRET!);
   return json({ ticket });
 }
@@ -55,20 +57,17 @@ async function boardPosition(env: Env, daily: number, language: string, wpm: num
 }
 
 export async function submitRun(request: Request, env: Env, user: SessionUser): Promise<Response> {
-  const body = await readJson(request);
-  if (!body) return fail("bad_request", 400);
+  const parsed = await parseBody(request, runBody);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   const ticket = await verifyTicket(body.ticket, env.TICKET_SECRET!);
   const now = Date.now();
   if (!ticket || ticket.user !== user.id || !isLanguage(ticket.language) || now - ticket.issuedAt > TICKET_MS) {
     return fail("bad_ticket", 400);
   }
-  const { keys, gaps } = body;
-  const validLog = Array.isArray(keys) && Array.isArray(gaps) && keys.length === gaps.length && keys.length > 0 && keys.length <= MAX_KEYS
-    // a longer "key" would type several letters for the price of one and dodge the accuracy count
-    && keys.every((key) => typeof key === "string" && (key.length === 1 || key === CLEAR_WORD))
-    && gaps.every((gap) => typeof gap === "number" && Number.isFinite(gap) && gap >= 0);
-  if (!validLog) return fail("bad_log", 400);
-  const log = { keys: keys as string[], gaps: gaps as number[] };
+  const checked = check(dailyLog, { keys: body.keys, gaps: body.gaps }, "bad_log");
+  if (!checked.ok) return checked.response;
+  const log = checked.data;
 
   if (!(await ensureWords(ticket.language, request, env))) return fail("unavailable", 503);
   const result = replay(dailyWords(ticket.daily, ticket.language), log);

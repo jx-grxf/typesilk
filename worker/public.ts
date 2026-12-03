@@ -2,8 +2,9 @@ import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
 import { toPublic, type PublicProfile } from "../src/public-profile-data";
 import type { SessionUser } from "./auth";
-import { fail, json, readJson, type Env } from "./http";
+import { fail, json, type Env } from "./http";
 import { removedBests, withinLimits, type RemovedBest } from "./profile-limits";
+import { parseBody, publicBody } from "./schemas";
 
 type Owner = { id: string; username: string; display_name: string | null };
 
@@ -66,8 +67,9 @@ export async function forgetPublicProfile(request: Request, username: string | n
 
 /** POST /api/me/public with { public: boolean }. Needs a username, since that is the address. */
 export async function setPublicProfile(request: Request, env: Env, user: SessionUser): Promise<Response> {
-  const body = await readJson(request);
-  if (!body || typeof body.public !== "boolean") return fail("bad_request", 400);
+  const parsed = await parseBody(request, publicBody);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   if (!user.username) return fail("username_required", 409);
   await env.DB.prepare("UPDATE users SET public_profile = ? WHERE id = ?").bind(body.public ? 1 : 0, user.id).run();
   await forgetPublicProfile(request, user.username);
