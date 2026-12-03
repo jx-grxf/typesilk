@@ -129,6 +129,24 @@ describe("device timeouts", () => {
     h.sqlite.prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)").run(hash, Date.now() + 60_000, Date.now());
     expect((await join({ token: "other-token", cookie: DEVICE_COOKIE })).status).toBe(403);
   });
+
+  it("block opening a race room for timed-out accounts and devices", async () => {
+    const open = (init: Parameters<typeof request>[1] = {}) =>
+      call("/api/race", { method: "POST", headers: { "Content-Type": "application/json", ...init.headers }, body: "{}", token: init.token });
+    timeOut(Date.now() + 60_000);
+    expect((await open({ token: "other-token" })).status).toBe(403);
+    timeOut(null);
+    h.sqlite.prepare("INSERT INTO device_timeouts (device_hash, until, created_at) VALUES (?, ?, ?)").run(hash, Date.now() + 60_000, Date.now());
+    expect((await open({ headers: { Cookie: DEVICE_COOKIE } })).status).toBe(403);
+    h.sqlite.prepare("DELETE FROM device_timeouts").run();
+    expect((await open({ headers: { Cookie: DEVICE_COOKIE } })).status).toBe(200);
+  });
+
+  it("encode non-ASCII display names on the internal room header", async () => {
+    const response = await call("/api/race/ABCDEF?name=%C5%81ukasz", { headers: { Upgrade: "websocket", Origin: ORIGIN, Cookie: DEVICE_COOKIE } });
+    expect(response.status).toBe(200);
+    expect(decodeURIComponent(h.raceCalls[0]!.headers.get("X-Race-Name")!)).toBe("Łukasz");
+  });
 });
 
 describe("device cookie", () => {

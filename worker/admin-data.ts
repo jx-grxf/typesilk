@@ -55,7 +55,7 @@ export async function readOverview(env: Env): Promise<Response> {
       `SELECT users.id, users.username, users.display_name, users.created_at, users.timeout_until, users.banned_at, users.public_profile,
          (SELECT group_concat(provider, ', ') FROM identities WHERE identities.user_id = users.id) AS providers,
          (SELECT COUNT(*) FROM daily_runs WHERE daily_runs.user_id = users.id) AS dailies
-       FROM users ORDER BY (users.timeout_until > ?) DESC, users.created_at DESC LIMIT ?`,
+       FROM users ORDER BY COALESCE(users.timeout_until > ?, 0) DESC, users.created_at DESC LIMIT ?`,
     ).bind(now, LIST),
     env.DB.prepare(
       `SELECT daily_runs.user_id, users.username, daily_runs.daily, daily_runs.language, daily_runs.wpm, daily_runs.accuracy,

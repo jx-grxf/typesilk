@@ -54,7 +54,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const owner = path.match(/^\/api\/u\/([a-z0-9_-]{1,20})$/i);
   if (owner && method === "GET") return readPublicProfile(request, env, owner[1]!);
 
-  if (path === "/api/race" && method === "POST") return createRace(env);
+  if (path === "/api/race" && method === "POST") return createRace(request, env);
   const race = path.match(/^\/api\/race\/([A-Za-z0-9]{1,12})$/);
   if (race && method === "GET") return joinRace(request, env, url, race[1]!.toUpperCase());
 

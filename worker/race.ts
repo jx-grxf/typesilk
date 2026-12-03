@@ -50,14 +50,26 @@ export function newRaceCode(): string {
 
 const roomOf = (env: Env, code: string): DurableObjectStub => env.RACE.get(env.RACE.idFromName(code));
 
-/** POST /api/race: opens a room and returns its code. */
-export async function createRace(env: Env): Promise<Response> {
+/** POST /api/race: opens a room and returns its code. Timed-out accounts and devices can't open rooms either. */
+export async function createRace(request: Request, env: Env): Promise<Response> {
+  const device = await raceDevice(request);
+  const user = env.TICKET_SECRET ? await sessionAccount(request, env) : null;
+  if (timedOut(user?.timeout_until) || (await deviceTimedOut(env.DB, device.hash))) return fail("timed_out", 403);
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = newRaceCode();
     const response = await roomOf(env, code).fetch("https://race/init", { method: "POST", body: code });
-    if (response.ok) return json({ code });
+    if (response.ok) return json({ code }, 200, device.fresh ? { "Set-Cookie": deviceCookie(device) } : {});
   }
   return fail("server_error", 500);
+}
+
+function decodeHeaderName(value: string | null): string {
+  if (!value) return "guest";
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /**
@@ -74,8 +86,9 @@ export async function joinRace(request: Request, env: Env, url: URL, code: strin
   if (timedOut(user?.timeout_until) || (await deviceTimedOut(env.DB, device.hash))) return fail("timed_out", 403);
   const name = user?.display_name ?? user?.username ?? validDisplayName(url.searchParams.get("name"));
   if (!name) return fail("bad_name", 400);
+  // display names can carry non-ASCII letters, which HTTP headers reject unless encoded
   const forward = new Request("https://race/join", {
-    headers: { Upgrade: "websocket", "X-Race-Name": name, "X-Race-Device": device.hash, "X-Race-User": user?.id ?? "" },
+    headers: { Upgrade: "websocket", "X-Race-Name": encodeURIComponent(name), "X-Race-Device": device.hash, "X-Race-User": user?.id ?? "" },
   });
   const response = await roomOf(env, code).fetch(forward);
   if (!device.fresh || response.status !== 101) return response;
@@ -158,7 +171,7 @@ export class RaceRoom implements DurableObject {
     socket.accept();
     const conn: Conn = {
       id: crypto.randomUUID(),
-      name: request.headers.get("X-Race-Name") ?? "guest",
+      name: decodeHeaderName(request.headers.get("X-Race-Name")),
       ready: false,
       chars: 0,
       finish: null,

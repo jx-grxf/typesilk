@@ -271,6 +271,18 @@ describe("overview", () => {
     };
     expect(body.profiles).toEqual([{ id: OTHER_ID, username: "someone", displayName: "someone", tests: 4, bests: [{ key: "time:15:english", wpm: 90, accuracy: 99 }] }]);
   });
+
+  it("sorts active timeouts first without putting expired ones ahead of newer accounts", async () => {
+    const newer = "33333333-3333-4333-8333-333333333333";
+    const active = "44444444-4444-4444-8444-444444444444";
+    h.sqlite.prepare("UPDATE users SET created_at = 10, timeout_until = 1 WHERE id = ?").run(OTHER_ID);
+    h.sqlite.prepare("INSERT INTO users (id, username, display_name, created_at, timeout_until) VALUES (?, 'fresh', 'fresh', 20, NULL)").run(newer);
+    h.sqlite.prepare("INSERT INTO users (id, username, display_name, created_at, timeout_until) VALUES (?, 'muted', 'muted', 5, ?)").run(active, Date.now() + 60_000);
+    const body = (await (await call("/api/admin/overview", { jwt, token: "admin-token" })).json()) as { users: { id: string }[] };
+    const ids = body.users.map((u) => u.id);
+    expect(ids[0]).toBe(active);
+    expect(ids.indexOf(newer)).toBeLessThan(ids.indexOf(OTHER_ID));
+  });
 });
 
 describe("admin log", () => {
