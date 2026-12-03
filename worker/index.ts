@@ -21,6 +21,7 @@ import { publicProfilePage, racePage } from "./pages";
 import { handleProfile } from "./profile";
 import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
+import { readBadgeRarity, readStats } from "./stats";
 
 export { RaceRoom } from "./race";
 
@@ -80,6 +81,9 @@ api.get("/percentile/:mode{[a-z]+}/:length{[0-9]+}/:language{[a-z]+}", (c) => {
   const setup = length.length > 3 ? null : parseSetup(mode, length, language);
   return setup ? readPercentile(c.req.raw, c.env, setup, url(c)) : fail("not_found", 404);
 });
+
+api.get("/stats", (c) => readStats(c.req.raw, c.env));
+api.get("/badges/rarity", (c) => readBadgeRarity(c.req.raw, c.env));
 
 api.all("/profile", (c) => handleProfile(c.req.raw, c.env, url(c)));
 
