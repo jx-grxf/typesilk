@@ -53,6 +53,8 @@ test("opens settings, then switches theme from the command palette", async ({ pa
 
 const pages: [string, RegExp][] = [
   ["/daily", /Daily/],
+  ["/daily?board=all-time&mode=words&length=50&lang=german", /All time/],
+  ["/stats", /Stats/],
   ["/race", /Race a friend/],
   ["/about", /typesilk/],
   ["/design", /typesilk/],
@@ -83,4 +85,33 @@ test("keeps a saved theme on the static pages", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ theme: "klein" })));
   await page.goto("/about");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "klein");
+});
+
+test("the daily page switches to the all-time board and keeps the setup in the address", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/daily");
+  await page.locator("#board-kinds").getByRole("link", { name: "all time" }).click();
+  await expect(page.locator("h1")).toHaveText("All time");
+  await page.locator("#board-setups").getByRole("link", { name: "words 100" }).click();
+  await expect(page).toHaveURL(/board=all-time&mode=words&length=100/);
+  await expect(page.locator("#board-setups [aria-current]")).toHaveText("words 100");
+  await expect(page.locator("#board-status")).toContainText("isn't available");
+  await page.locator("#board-kinds").getByRole("link", { name: "daily" }).click();
+  await expect(page.locator("h1")).toContainText("Daily #");
+  expect(errors).toEqual([]);
+});
+
+test("a ranked setup still runs offline, without a ticket", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("typesilk.settings", JSON.stringify({ mode: "words", count: 25, sound: false }));
+  });
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveClass(/ready/);
+  const words = await page.locator("#words .word").evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ""));
+  expect(words).toHaveLength(25);
+  await page.keyboard.type(words.join(" "), { delay: 15 });
+  await expect(page.locator("body")).toHaveClass(/show-results/);
+  await expect(page.locator(".run-percentile")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
