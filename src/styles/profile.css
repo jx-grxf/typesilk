@@ -438,15 +438,45 @@
   width: 100%;
 }
 .chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 20px;
   margin-bottom: 10px;
-  font-style: italic;
   color: var(--muted);
+}
+.chart-title {
+  font-style: italic;
+}
+/* the readout: a summary at rest, the exact point under the cursor while you scrub */
+.chart-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.chart-readout b {
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.chart-readout span {
+  font-style: italic;
 }
 .chart svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.chart svg:focus-visible {
+  outline-offset: 6px;
 }
 .chart .grid {
   stroke: var(--rule);
@@ -462,7 +492,7 @@
 .chart .line {
   fill: none;
   stroke: var(--accent);
-  stroke-width: 1.6;
+  stroke-width: 1.8;
   stroke-linejoin: round;
   stroke-linecap: round;
   stroke-dasharray: 1;
@@ -476,26 +506,27 @@
     stroke-dashoffset: 0;
   }
 }
-.chart .cross {
-  stroke: var(--muted);
-  stroke-width: 1;
+.chart .cursor,
+.chart .dot {
   opacity: 0;
   pointer-events: none;
+  transition:
+    transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    opacity var(--fast) ease;
+}
+.chart .cross {
+  stroke: var(--ink);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 .chart .dot {
   fill: var(--accent);
   stroke: var(--bg);
-  stroke-width: 2;
-  opacity: 0;
-  pointer-events: none;
+  stroke-width: 2.5;
 }
-.chart.hover .cross,
+.chart.hover .cursor,
 .chart.hover .dot {
-  opacity: 1;
-}
-
-.chart.hover .tip {
   opacity: 1;
 }
 
