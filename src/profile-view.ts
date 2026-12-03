@@ -1,4 +1,5 @@
 import { type Cell, type Days, summary, yearGrid } from "./activity";
+import { showBadgeRarity } from "./badge-rarity";
 import { BADGES, badgeCard, medal, RARITIES, showcase } from "./badges";
 import { renderHeatmap } from "./heatmap";
 import { levelOf, type Profile } from "./profile";
@@ -209,6 +210,7 @@ export function renderProfile(root: HTMLElement, profile: Profile, language: Lan
     grid.append(badgeCard(badge, profile));
   }
   badges.append(badgesTitle, grid);
+  void showBadgeRarity(grid);
   const back = document.createElement("p");
   back.className = "again";
   back.innerHTML = "<kbd>esc</kbd> back to typing";

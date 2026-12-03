@@ -1,5 +1,6 @@
 import "./styles/profile.css";
 import { avatarNode } from "./avatar";
+import { showBadgeRarity } from "./badge-rarity";
 import { BADGES, badgeCard, RARITIES, showcase } from "./badges";
 import { loadChromeAccount } from "./chrome";
 import { emptyProfile, type Profile } from "./profile";
@@ -80,6 +81,7 @@ function render(root: HTMLElement, data: PublicProfile): void {
   for (const badge of owned) grid.append(badgeCard(badge, profile));
   if (owned.length === 0) grid.append(el("p", "empty", "No badges yet."));
   badges.append(grid);
+  void showBadgeRarity(grid);
   parts.push(badges);
 
   const records = el("section", "records");

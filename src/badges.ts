@@ -537,6 +537,7 @@ export function badgeCard(badge: Badge, profile: Profile): HTMLElement {
   const progress = !earned && !hidden && badge.progress ? badge.progress(profile) : null;
   const card = document.createElement("div");
   card.className = `badge-card ${badge.rarity}${earned ? " earned" : ""}`;
+  if (!hidden) card.dataset.badge = badge.id;
   card.append(medal(badge, Boolean(earned), progress));
   const date = earned
     ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(earned))
