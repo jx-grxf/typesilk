@@ -1,0 +1,161 @@
+/*
+ * Menus that open from a button (more modes, language, theme). Overlays get a surface and a
+ * shadow; the highlight slides between rows like the command palette's.
+ */
+
+.menu {
+  position: fixed;
+  z-index: 12;
+  min-width: 220px;
+  max-width: min(340px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / 0.55);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px) scale(0.97);
+  transition:
+    opacity var(--fast) ease,
+    transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    visibility 0ms linear var(--fast);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.menu[data-side="below"] {
+  transform: translateY(-6px) scale(0.97);
+}
+.menu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 120ms ease,
+    transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    visibility 0ms;
+}
+.menu-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.menu-hl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9px;
+  background: var(--control-hover);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    width var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    height var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
+    opacity 120ms ease;
+}
+.menu-hl.on {
+  opacity: 1;
+}
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border-radius: 9px;
+  color: var(--muted);
+  text-align: left;
+}
+/* the sliding highlight already shows which row has focus */
+.menu-item:focus-visible {
+  outline: none;
+}
+.menu-item.active:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--control-line-strong);
+}
+.menu-item.active {
+  color: var(--ink);
+}
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.menu-text b {
+  font-weight: 400;
+  color: var(--ink);
+}
+.menu-text small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-style: italic;
+  line-height: 1.3;
+}
+/* the chosen one carries the accent dot, like the palette's current row */
+.menu-item[aria-checked="true"] .menu-text b::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 0.15em;
+}
+.menu-item.locked {
+  cursor: default;
+}
+.menu-item.locked .menu-text b {
+  color: var(--muted);
+}
+.menu-item.locked .menu-swatch {
+  opacity: 0.45;
+}
+
+/* a theme's swatch, drawn by that theme's own tokens: its paper, its ink and its caret */
+.menu-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 30px;
+  border: 1px solid var(--control-line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1;
+}
+.menu-swatch i {
+  position: absolute;
+  right: 9px;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  background: var(--accent);
+}
+.menu-swatch span {
+  margin-right: 6px;
+}
+
+.theme-menu .menu-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+.theme-menu {
+  max-width: min(380px, calc(100vw - 24px));
+}
+.theme-menu .menu-item {
+  padding: 6px 10px 6px 6px;
+}
+.mode-menu {
+  min-width: 280px;
+}

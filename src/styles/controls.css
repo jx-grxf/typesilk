@@ -1,0 +1,268 @@
+/*
+ * Controls shared by the app and the subpages: buttons, keycaps, pill navigation, segments and
+ * toggles. A control always shows that it can be pressed: a surface, an edge, a target of at
+ * least --tap. Selection is a stronger surface; the accent marks state that matters (an open
+ * daily, a toggle that is on, a record), never decoration.
+ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body);
+  font-style: normal;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) ease,
+    border-color var(--fast) ease,
+    color var(--fast) ease,
+    transform 90ms ease;
+}
+.btn:hover {
+  background: var(--control-hover);
+  border-color: var(--control-line-strong);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+/* the one action a screen is about: a block of ink, which reads in every theme */
+.btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--ink) 86%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 86%, var(--bg));
+}
+.btn.primary .key {
+  border-color: color-mix(in srgb, var(--bg) 40%, transparent);
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+  color: var(--bg);
+}
+.btn.large {
+  min-height: calc(var(--tap) + 8px);
+  padding: 0 24px;
+  font-size: 1.12rem;
+}
+.btn.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.btn.quiet:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.btn.icon {
+  width: var(--tap);
+  padding: 0;
+}
+.btn svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* a key you could press, drawn like one */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.9em;
+  height: 1.6em;
+  padding: 0 0.5em;
+  border: 1px solid var(--control-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8em;
+  font-style: normal;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: 0.08em;
+}
+
+/* the places you can go: a track of pills, the current page filled */
+.nav-pills,
+.site-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  background: var(--control);
+}
+.nav-pills > :is(a, button),
+.site-nav > a:not(.site-account) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-body);
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease;
+}
+.nav-pills > :is(a, button):hover,
+.site-nav > a:not(.site-account):hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.nav-pills > [aria-current="page"],
+.site-nav > a[aria-current="page"] {
+  background: var(--control-on);
+  color: var(--ink);
+}
+
+/* an accent dot for something waiting for you, like today's daily before you typed it */
+.live-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/*
+ * Segment: options on a track, with a filled thumb that slides to the chosen one on
+ * --spring-snappy. The thumb is measured from the buttons, so it also follows a wrapped row.
+ */
+.seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  background: var(--control);
+  isolation: isolate;
+}
+.seg button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    color var(--fast) ease,
+    background-color var(--fast) ease;
+}
+.seg button:hover:not(.on, :disabled) {
+  color: var(--ink);
+  background: var(--control-hover);
+}
+.seg button.on {
+  color: var(--ink);
+}
+.seg button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.seg-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--radius-pill);
+  background: var(--control-on);
+  box-shadow: inset 0 0 0 1px var(--control-line);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
+    width var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
+    height var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
+    opacity var(--fast) ease;
+}
+.seg-thumb.on {
+  opacity: 1;
+}
+
+/* a setting that is on or off: an outlined pill whose dot fills with the accent when on */
+.toggle-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--tap);
+  padding: 0 15px 0 13px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    color var(--fast) ease,
+    background-color var(--fast) ease,
+    border-color var(--fast) ease;
+}
+.toggle-word::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  transition:
+    background-color var(--fast) ease,
+    border-color var(--fast) ease;
+}
+.toggle-word:hover {
+  color: var(--ink);
+  background: var(--control-hover);
+}
+.toggle-word[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--control-on);
+  border-color: var(--control-line-strong);
+}
+.toggle-word[aria-pressed="true"]::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb {
+    transition: opacity var(--fast) ease;
+  }
+}

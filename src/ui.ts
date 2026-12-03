@@ -7,12 +7,35 @@ type Option<T> = { label: string; value: T; locked?: () => string | null };
 
 export type Segment = { root: HTMLElement; set(value: unknown): void; sync(): void };
 
-/** A row of words whose underline slides across on a spring instead of jumping. */
+/**
+ * Puts a segment's thumb behind `target`, or fades it out when nothing in the row is chosen.
+ * The first placement is instant, so a page never opens with the thumb sliding in from the left.
+ */
+export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined): void {
+  if (!target || target.offsetWidth === 0) {
+    thumb.classList.remove("on");
+    return;
+  }
+  const first = !thumb.classList.contains("placed");
+  if (first) thumb.style.transition = "none";
+  thumb.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`;
+  thumb.style.width = `${target.offsetWidth}px`;
+  thumb.style.height = `${target.offsetHeight}px`;
+  thumb.classList.add("on", "placed");
+  if (first) {
+    void thumb.offsetWidth;
+    thumb.style.transition = "";
+  }
+}
+
+/** A row of options on a track; the filled thumb slides to the chosen one on a spring instead of jumping. */
 export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) => void): Segment {
   const root = document.createElement("div");
   root.className = "seg";
+  root.setAttribute("role", "group");
   const thumb = document.createElement("span");
   thumb.className = "seg-thumb";
+  thumb.setAttribute("aria-hidden", "true");
   root.append(thumb);
   const buttons = options.map((option) => {
     const button = document.createElement("button");
@@ -29,18 +52,14 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
   let current = value;
   function sync(): void {
     const index = options.findIndex((option) => option.value === current);
-    const active = buttons[index];
     buttons.forEach((button, i) => {
       button.classList.toggle("on", i === index);
+      button.setAttribute("aria-pressed", String(i === index));
       const locked = options[i]?.locked?.() ?? null;
       button.disabled = locked !== null;
       button.title = locked ?? "";
     });
-    if (!active || active.offsetWidth === 0) return;
-    // a segment that wraps puts its line under the active word, not under the last row
-    const y = active.offsetTop + active.offsetHeight + 5 - root.offsetHeight;
-    thumb.style.transform = `translate(${active.offsetLeft}px, ${y}px)`;
-    thumb.style.width = `${active.offsetWidth}px`;
+    moveThumb(thumb, buttons[index]);
   }
   function set(next: unknown): void {
     current = next as T;
@@ -129,7 +148,7 @@ export function buildPanel(
 
   const resetButton = document.createElement("button");
   resetButton.type = "button";
-  resetButton.className = "danger";
+  resetButton.className = "btn danger";
   resetButton.textContent = "reset";
   resetButton.addEventListener("click", () => {
     if (!resetButton.dataset.armed) {

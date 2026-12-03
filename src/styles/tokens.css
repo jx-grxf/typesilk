@@ -11,14 +11,22 @@
  *   --accent  the one colour for what matters: caret, mistakes, records, the selected item
  */
 
-:root {
+/*
+ * Themes are attribute scopes, not only page states: any element with data-theme draws its
+ * subtree in that theme. /design and the theme menu use this to show all nine side by side.
+ */
+:root,
+[data-theme="noir"] {
   --bg: #0d0c0b;
   --ink: #f3eee3;
   --muted: #a39d91;
   --dim: #6f6a60;
   --rule: #2a2825;
   --accent: #ff4f1f;
+  color-scheme: dark;
+}
 
+:root {
   --serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
   --face: var(--serif);
@@ -27,10 +35,9 @@
   --scale: 1;
   --anchor: 34vw;
   --edge: clamp(20px, 2.6vw, 44px);
-  color-scheme: dark;
 }
 
-:root[data-theme="paper"] {
+[data-theme="paper"] {
   --bg: #f1ebdd;
   --ink: #16130e;
   --muted: #6b6455;
@@ -40,25 +47,27 @@
   color-scheme: light;
 }
 
-:root[data-theme="forest"] {
+[data-theme="forest"] {
   --bg: #0e1a14;
   --ink: #efe9d8;
   --muted: #9aa99e;
   --dim: #6d7f73;
   --rule: #24332b;
   --accent: #f2b13c;
+  color-scheme: dark;
 }
 
-:root[data-theme="klein"] {
+[data-theme="klein"] {
   --bg: #1a2bc4;
   --ink: #f6f1e4;
   --muted: #c9cef2;
   --dim: #8f9ae6;
   --rule: #3a4ad2;
   --accent: #ffd23f;
+  color-scheme: dark;
 }
 
-:root[data-theme="ash"] {
+[data-theme="ash"] {
   --bg: #e4e2dc;
   --ink: #1a1917;
   --muted: #5a5751;
@@ -68,40 +77,44 @@
   color-scheme: light;
 }
 
-:root[data-theme="plum"] {
+[data-theme="plum"] {
   --bg: #1d1321;
   --ink: #f3eaf0;
   --muted: #b7a3b3;
   --dim: #806b7d;
   --rule: #3a2a42;
   --accent: #ff7aa8;
+  color-scheme: dark;
 }
 
-:root[data-theme="sepia"] {
+[data-theme="sepia"] {
   --bg: #2a2017;
   --ink: #f2e5cd;
   --muted: #bda98c;
   --dim: #88765d;
   --rule: #3e3224;
   --accent: #ec8d3e;
+  color-scheme: dark;
 }
 
-:root[data-theme="void"] {
+[data-theme="void"] {
   --bg: #000000;
   --ink: #ececec;
   --muted: #9c9c9c;
   --dim: #636363;
   --rule: #1e1e1e;
   --accent: #45d6c8;
+  color-scheme: dark;
 }
 
-:root[data-theme="rosso"] {
+[data-theme="rosso"] {
   --bg: #951b15;
   --ink: #fff5ea;
   --muted: #ffcfc3;
   --dim: #ef8a7e;
   --rule: #ab2f28;
   --accent: #ffe066;
+  color-scheme: dark;
 }
 
 :root[data-font="mono"] {
@@ -149,7 +162,6 @@
   --space-3: 26px;
   --space-4: 44px;
 
-  --hairline: 1px solid var(--rule);
 
   /* motion: colour and hover changes, overlays, theme switches */
   --fast: 160ms;
@@ -161,4 +173,34 @@
    * CSS linear() curves at start-up by src/spring.ts: soft is stiffness 170, damping 22;
    * snappy is 300 / 26. Anything that moves into place uses one of the two.
    */
+}
+
+/*
+ * Derived from the colour roles, so they are declared again inside every theme scope; a custom
+ * property that reads another one is resolved where it is declared, not where it is used.
+ *
+ * Controls are things you can press. They get a quiet surface and an edge you can see, so a
+ * button never reads as a stray word: --control at rest, --control-hover under the pointer,
+ * --control-on for the selected option. All are ink over transparent, so they work on any --bg.
+ */
+:root,
+[data-theme] {
+  --hairline: 1px solid var(--rule);
+  --control: color-mix(in srgb, var(--ink) 4%, transparent);
+  --control-hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  --control-on: color-mix(in srgb, var(--ink) 14%, transparent);
+  --control-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --control-line-strong: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+:root {
+  --radius: 10px;
+  --radius-pill: 999px;
+  /* the smallest thing you can press; touch screens get the 44 px Apple and Google ask for */
+  --tap: 38px;
+}
+@media (pointer: coarse) {
+  :root {
+    --tap: 44px;
+  }
 }
