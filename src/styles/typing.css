@@ -28,7 +28,11 @@
   font-variant-numeric: lining-nums tabular-nums;
   white-space: pre;
 }
+#live:empty {
+  display: none;
+}
 
+/* the counter: quiet while waiting, ink once the run is on */
 #hud {
   color: var(--muted);
   font-size: 1.7rem;
@@ -36,6 +40,34 @@
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
   white-space: nowrap;
+  transition: color var(--fast) ease;
+}
+body.running #hud {
+  color: var(--ink);
+}
+
+/* what there is to beat, beside the counter until the first key; then it steps aside at once */
+#idle-note {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-style: italic;
+  white-space: nowrap;
+  transition:
+    opacity var(--fade) ease,
+    transform var(--spring-ms, 500ms) var(--spring, ease);
+}
+#idle-note b {
+  color: var(--ink);
+  font-style: normal;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+body.running #idle-note {
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 90ms ease,
+    transform 90ms ease;
 }
 
 #combo {
@@ -102,8 +134,15 @@
   transition: color var(--fast) ease;
 }
 
+/*
+ * Four steps of contrast lead the eye: typed letters in ink, the active word in muted, the next
+ * word halfway down, and the horizon in dim. Only the two words around the caret change class.
+ */
 .word.active {
   color: var(--muted);
+}
+.word.active + .word {
+  color: color-mix(in srgb, var(--muted) 55%, var(--dim));
 }
 
 .l {
@@ -159,8 +198,9 @@
   top: calc(var(--line) / 2 + var(--fs) * 0.3);
 }
 
+/* a slow breath while waiting for the first key; the first key ends it, so nothing loops during a run */
 #caret.idle {
-  animation: breathe 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: breathe 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes breathe {
@@ -169,7 +209,12 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.2;
+    opacity: 0.28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #caret.idle {
+    animation: none;
   }
 }
 
@@ -186,11 +231,14 @@
   opacity: 0.8;
 }
 
+/* the rule under the text, which the flow line grows along from the caret; its ends fade into the page */
 #flow-track {
   position: relative;
   height: 1px;
   margin-top: 1.1rem;
   background: var(--rule);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
 
 #flow-line {
