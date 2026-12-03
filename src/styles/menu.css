@@ -8,8 +8,6 @@
   z-index: 12;
   min-width: 220px;
   max-width: min(340px, calc(100vw - 24px));
-  max-height: min(70vh, 520px);
-  overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--control-line);
   border-radius: 14px;
@@ -22,8 +20,6 @@
     opacity var(--fast) ease,
     transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
     visibility 0ms linear var(--fast);
-  scrollbar-width: thin;
-  scrollbar-color: var(--rule) transparent;
 }
 .menu[data-side="below"] {
   transform: translateY(-6px) scale(0.97);
@@ -37,10 +33,15 @@
     transform var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease),
     visibility 0ms;
 }
+/* the list scrolls, not the menu, so the menu's rim stays put */
 .menu-list {
   position: relative;
   display: flex;
   flex-direction: column;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
 }
 .menu-hl {
   position: absolute;

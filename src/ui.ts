@@ -1,3 +1,4 @@
+import { prefersReducedMotion } from "./dom";
 import { GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { WORD_LIST_SIZES } from "./words";
@@ -10,21 +11,33 @@ export type Segment = { root: HTMLElement; set(value: unknown): void; sync(): vo
 /**
  * Puts a segment's thumb behind `target`, or fades it out when nothing in the row is chosen.
  * The first placement is instant, so a page never opens with the thumb sliding in from the left.
+ * With `stretch`, a glass thumb stretches like a drop while it travels and settles round again.
  */
-export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined): void {
+export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined, stretch = false): void {
   if (!target || target.offsetWidth === 0) {
     thumb.classList.remove("on");
     return;
   }
   const first = !thumb.classList.contains("placed");
   if (first) thumb.style.transition = "none";
-  thumb.style.transform = `translate(${target.offsetLeft}px, ${target.offsetTop}px)`;
+  // the position goes into translate, so the stretch can use scale around the thumb's own middle
+  thumb.style.translate = `${target.offsetLeft}px ${target.offsetTop}px`;
   thumb.style.width = `${target.offsetWidth}px`;
   thumb.style.height = `${target.offsetHeight}px`;
   thumb.classList.add("on", "placed");
   if (first) {
     void thumb.offsetWidth;
     thumb.style.transition = "";
+    return;
+  }
+  if (stretch && !prefersReducedMotion && document.documentElement.dataset.glass !== "off") {
+    thumb.animate(
+      [{ scale: "1 1" }, { scale: "1.16 0.82", offset: 0.32 }, { scale: "0.97 1.04", offset: 0.7 }, { scale: "1 1" }],
+      {
+        duration: 460,
+        easing: "cubic-bezier(.3,.7,.2,1)",
+      },
+    );
   }
 }
 
@@ -50,6 +63,7 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
     return button;
   });
   let current = value;
+  let shown = value;
   function sync(): void {
     const index = options.findIndex((option) => option.value === current);
     buttons.forEach((button, i) => {
@@ -59,7 +73,8 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
       button.disabled = locked !== null;
       button.title = locked ?? "";
     });
-    moveThumb(thumb, buttons[index]);
+    moveThumb(thumb, buttons[index], shown !== current);
+    shown = current;
   }
   function set(next: unknown): void {
     current = next as T;
@@ -181,6 +196,7 @@ export function buildPanel(
         ),
       ),
     ),
+    onOff("Liquid glass", "buttons and menus as glass; off draws them flat", "glass"),
     row(
       "Layout",
       "tape glides, lines read ahead, classic keeps the setup on top",

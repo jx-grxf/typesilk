@@ -99,6 +99,7 @@ export function commands(ctx: CommandContext): Command[] {
       run: () => change({ theme }),
     });
   }
+  toggle("liquid glass", "glass");
   pick("layout", "layout", LAYOUTS);
   pick("font", "font", FONTS);
   pick(

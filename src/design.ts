@@ -10,6 +10,7 @@ import "./styles/design.css";
 import type { Days } from "./activity";
 import { BADGES, medal } from "./badges";
 import { renderCard } from "./card";
+import { followPointer } from "./glass";
 import { renderHeatmap } from "./heatmap";
 import { renderActivity } from "./profile-view";
 import { renderResults } from "./results";
@@ -21,6 +22,7 @@ import { buildPanel, type Segment, segment, toggleWord } from "./ui";
 
 const root = document.documentElement;
 applySpringTokens(root);
+followPointer();
 const segments: Segment[] = [];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", html = ""): HTMLElementTagNameMap[K] {
@@ -465,8 +467,18 @@ function header(): HTMLElement {
       root.dispatchEvent(new Event("ds-theme"));
     },
   );
-  segments.push(theme, font);
-  controls.append(theme.root, font.root);
+  const glass = segment(
+    [
+      { label: "glass", value: "on" },
+      { label: "flat", value: "off" },
+    ],
+    "on",
+    (value) => {
+      root.dataset.glass = value;
+    },
+  );
+  segments.push(theme, font, glass);
+  controls.append(theme.root, font.root, glass.root);
   head.append(controls);
   return head;
 }

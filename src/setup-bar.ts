@@ -51,6 +51,7 @@ function modeTrack(settings: Settings, change: Change): Segment {
   const menu = new Menu(more, "more modes", (mode) => change({ mode: mode as Mode }));
   menu.root.classList.add("mode-menu");
 
+  let shown = settings.mode;
   function sync(): void {
     const mode = settings.mode;
     const special = SPECIAL.some((item) => item.mode === mode);
@@ -67,7 +68,8 @@ function modeTrack(settings: Settings, change: Change): Segment {
       mode,
     );
     const index = PRIMARY.indexOf(mode as (typeof PRIMARY)[number]);
-    moveThumb(thumb, index >= 0 ? buttons[index] : special ? more : undefined);
+    moveThumb(thumb, index >= 0 ? buttons[index] : special ? more : undefined, shown !== mode);
+    shown = mode;
   }
   return { root, set: () => sync(), sync };
 }

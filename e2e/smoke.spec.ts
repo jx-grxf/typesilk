@@ -127,6 +127,25 @@ test("the top bar switches theme and sound in one click each", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("liquid glass is on by default and turns off in the settings", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page);
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
+  await page.locator("#open-settings").click();
+  const row = page.locator("#panel .row", { hasText: "Liquid glass" });
+  await row.getByRole("button", { name: "off" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "off");
+  const glass = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}").glass);
+  expect(glass).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("the subpages read the glass setting before their first paint", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ glass: false })));
+  await page.goto("/daily");
+  await expect(page.locator("html")).toHaveAttribute("data-glass", "off");
+});
+
 test("opens settings, then switches theme from the command palette", async ({ page }) => {
   const errors = watchErrors(page);
   await openApp(page);

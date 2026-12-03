@@ -60,6 +60,24 @@ The one action a screen is about (one more, create room, start race, type today'
 is a `primary` button: a block of ink with the background as its text. A screen has one.
 Keys are drawn as keycaps (`.key`) wherever the interface names one.
 
+### Glass
+
+Liquid glass is the material for controls, on by default and switched off under
+Settings › Look (or "liquid glass" in the palette); off draws the same controls flat.
+It lives in [`src/styles/glass.css`](src/styles/glass.css) and touches only what you press, plus
+the menus and the palette that float over the text. Pages, sections and cards stay paper.
+
+- A body is a translucent tint with a sheen at the top, light on its upper left rim, fainter
+  light on the lower right, and a soft lift. The chosen option is a brighter lens on its track.
+- A light follows the pointer inside the control (`src/glass.ts` sets `--mx` and `--my` on the
+  control under it); pressing squeezes the glass to 96 % on `--spring-snappy`.
+- On paper and ash the glass is lighter than the page, as a lens would be; on the dark themes
+  it is ink at a low strength.
+- Only the floating menus and the palette blur what is behind them. The bars sit on a plain
+  background where a blur would show nothing and cost frames while you type. There is no SVG
+  refraction: it only runs in Chromium and has nothing to bend on a plain page.
+- `prefers-reduced-transparency` gets solid menus, `prefers-reduced-motion` no squeeze.
+
 ## Type
 
 - **Newsreader** (variable, optical sizes) for everything by default; **JetBrains Mono**
@@ -126,7 +144,8 @@ physics. `prefers-reduced-motion` turns movement off.
 
 ## Don't
 
-- No gradients, glows or shadows on content.
+- No gradients, glows or shadows on content. Glass on controls is the one exception, and it
+  stops at the control's edge.
 - No second accent colour, and no colour without meaning.
 - No boxes around sections; use a hairline. Boxes belong to controls and cards you act on.
 - No bare words as buttons; anything you can press shows that it can be pressed.

@@ -13,6 +13,7 @@ import { commands } from "./commands";
 import { CustomTextDialog } from "./custom-text";
 import { dailyNumber } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
+import { followPointer } from "./glass";
 import { listenForKeys } from "./keyboard";
 import { closeMenus } from "./menu";
 import { Palette } from "./palette";
@@ -144,6 +145,7 @@ function applySettings(): void {
   root.dataset.layout = settings.layout;
   root.dataset.font = settings.font;
   root.dataset.caret = settings.caret;
+  root.dataset.glass = settings.glass ? "on" : "off";
   sound.enabled = settings.sound;
   sound.setVolume(settings.volume);
   void sound.use(settings.soundPack);
@@ -194,6 +196,7 @@ const profileReset = {
 };
 
 listenForKeys({ settings, session, palette, customText, profilePage, panelOpen, setPanel, openPalette, change });
+followPointer();
 
 let lastPointer = { x: -1, y: -1 };
 window.addEventListener("pointermove", (event) => {

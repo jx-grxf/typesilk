@@ -1,5 +1,6 @@
 import { type Account, currentAccount, loadAccount } from "./account";
 import { avatarNode } from "./avatar";
+import { followPointer } from "./glass";
 
 // Runtime half of the subpage chrome. The links come from site-nav.ts at build time; this fills
 // the account slot so a signed-in visitor sees who they are on /daily, /race and /u/name.
@@ -38,3 +39,6 @@ export async function loadChromeAccount(): Promise<void> {
   if (!slot()) return;
   if (await loadAccount()) showAccount(currentAccount());
 }
+
+// every subpage imports this file for its account chip, so the glass light starts here too
+followPointer();

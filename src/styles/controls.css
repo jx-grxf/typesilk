@@ -223,7 +223,7 @@
   opacity: 0;
   pointer-events: none;
   transition:
-    transform var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
+    translate var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
     width var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
     height var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
     opacity var(--fast) ease;

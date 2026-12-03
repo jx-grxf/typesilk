@@ -47,6 +47,8 @@ export type Settings = {
   /** Words per day; 0 turns the goal off. */
   dailyGoal: number;
   focusMode: boolean;
+  /** Buttons and other controls drawn as glass; off draws them flat, like paper. */
+  glass: boolean;
   letterFx: boolean;
   flowLine: boolean;
   ghost: boolean;
@@ -75,6 +77,7 @@ export const DEFAULTS: Settings = {
   liveStats: false,
   dailyGoal: 300,
   focusMode: true,
+  glass: true,
   letterFx: true,
   flowLine: true,
   ghost: true,
