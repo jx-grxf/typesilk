@@ -38,8 +38,8 @@
     "GITHUB_CLIENT_ID": "Ov23limoN97HnVMw0wUp",
     "GOOGLE_CLIENT_ID": "1098901554589-ttrt5grdri3upmkhtn2gpgr5va5eq1bp.apps.googleusercontent.com",
     "CF_ZONE_ID": "355986ea16398b2cee05c6b9b0a15b9a",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "johannesgrof.cloudflareaccess.com",
+    "ACCESS_AUD": "3b53ed1dd92a8fde35d1184e1b2b752d3c05db244c2e482c843f53092aa1ea43"
   },
   // the last two only exist so that a redirect rule on each zone can send them to the first
   "routes": [
