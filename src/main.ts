@@ -14,17 +14,18 @@ import { CustomTextDialog } from "./custom-text";
 import { dailyNumber } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
 import { listenForKeys } from "./keyboard";
+import { closeMenus } from "./menu";
 import { Palette } from "./palette";
 import { levelOf } from "./profile";
 import { ProfilePage } from "./profile-page";
 import { ProfileStore } from "./profile-store";
-import { QUOTE_LENGTHS } from "./quotes";
 import { TypingSession } from "./session";
-import { loadSettings, MODES, type Mode, type Settings, saveSettings, shownTheme } from "./settings";
+import { loadSettings, type Settings, saveSettings, shownTheme } from "./settings";
+import { buildSetupBar, type SetupBar } from "./setup-bar";
 import { Sound } from "./sound";
 import { applySpringTokens } from "./spring";
-import { renderTopBar } from "./top-bar";
-import { buildPanel, type Segment, segment, toggleWord } from "./ui";
+import { buildQuickTools, type QuickTools, renderTopBar } from "./top-bar";
+import { buildPanel, type Segment } from "./ui";
 import { LANGUAGES, type Language } from "./words";
 
 // changing any of these throws away the current test
@@ -66,7 +67,8 @@ const sound = new Sound();
 const panelEl = $("panel");
 
 let segments: Segment[] = [];
-let optionsWrap: HTMLElement | undefined;
+let setupBar: SetupBar | undefined;
+let quickTools: QuickTools | undefined;
 
 const session = new TypingSession(settings, store, sound, springSoft, {
   beforeRestart: () => {
@@ -120,6 +122,7 @@ function panelOpen(): boolean {
 }
 
 function setPanel(open: boolean): void {
+  if (open) closeMenus();
   document.body.classList.toggle("panel-open", open);
   panelEl.inert = !open;
   // rows slide in one after another, so the panel reads top to bottom as it opens
@@ -128,6 +131,7 @@ function setPanel(open: boolean): void {
 }
 
 function openPalette(): void {
+  closeMenus();
   if (panelOpen()) setPanel(false);
   // a timed run would keep counting behind the palette
   if (session.running) void session.restart();
@@ -149,10 +153,7 @@ function applySettings(): void {
   stage.setMotion(prefersReducedMotion ? "off" : settings.caretMotion);
   stage.letterFx = settings.letterFx && !prefersReducedMotion;
   $("flow-track").style.display = settings.flowLine ? "" : "none";
-  if (optionsWrap) {
-    optionsWrap.dataset.mode = settings.mode;
-    segments.forEach((seg) => seg.sync());
-  }
+  setupBar?.sync();
 }
 
 function change(patch: Partial<Settings>): void {
@@ -164,60 +165,23 @@ function change(patch: Partial<Settings>): void {
   else applySettings();
   if ("soundPack" in patch) void sound.use(settings.soundPack).then(() => sound.preview());
   renderTopBar(store.profile, settings);
+  if ("theme" in patch) quickTools?.sync();
   if (TEST_KEYS.some((key) => key in patch)) void session.restart();
   else if ("caret" in patch) session.redrawCaret();
 }
 
 function buildControls(): void {
-  const modeSeg = segment(
-    MODES.map((value) => ({ label: value, value })),
-    settings.mode,
-    (mode: Mode) => change({ mode }),
-  );
-  const timeSeg = segment(
-    [15, 30, 60].map((value) => ({ label: String(value), value })),
-    settings.time,
-    (time) => change({ time }),
-  );
-  const countSeg = segment(
-    [25, 50, 100].map((value) => ({ label: String(value), value })),
-    settings.count,
-    (count) => change({ count }),
-  );
-  const quoteSeg = segment(
-    QUOTE_LENGTHS.map((value) => ({ label: value, value })),
-    settings.quoteLength,
-    (quoteLength) => change({ quoteLength }),
-  );
-  timeSeg.root.classList.add("only-time");
-  countSeg.root.classList.add("only-count");
-  quoteSeg.root.classList.add("only-quote");
-  const customEdit = document.createElement("button");
-  customEdit.type = "button";
-  customEdit.className = "toggle-word only-custom";
-  customEdit.textContent = "edit text";
-  customEdit.addEventListener("click", () => {
-    customEdit.blur();
-    customText.open();
+  setupBar = buildSetupBar($("controls-left"), $("controls-right"), settings, change, () => customText.open());
+  segments = [...setupBar.segments];
+  quickTools = buildQuickTools({
+    settings,
+    level: () => levelOf(store.profile.xp),
+    change,
+    preview: (theme) => {
+      root.dataset.theme = theme ?? shownTheme(settings.theme, levelOf(store.profile.xp));
+    },
+    openPalette,
   });
-  const languageSeg = segment(
-    (Object.keys(LANGUAGES) as Language[]).map((value) => ({ label: value, value })),
-    settings.language,
-    (language) => change({ language }),
-  );
-  optionsWrap = document.createElement("div");
-  optionsWrap.className = "options";
-  optionsWrap.dataset.mode = settings.mode;
-  const extras = document.createElement("div");
-  extras.className = "extras";
-  extras.append(
-    toggleWord("punctuation", settings.punctuation, (punctuation) => change({ punctuation })),
-    toggleWord("numbers", settings.numbers, (numbers) => change({ numbers })),
-  );
-  optionsWrap.append(timeSeg.root, countSeg.root, quoteSeg.root, customEdit, extras);
-  $("controls-left").append(modeSeg.root, optionsWrap);
-  $("controls-right").append(languageSeg.root);
-  segments = [modeSeg, timeSeg, countSeg, quoteSeg, languageSeg];
 }
 
 const profileReset = {
@@ -301,7 +265,9 @@ function renderAccountChrome(): void {
   const user = currentAccount();
   const button = $("profile-button");
   fillAvatar(button.querySelector<HTMLElement>(".mini-avatar")!);
-  button.querySelector<HTMLElement>(".profile-label")!.textContent = user?.username ?? "profile";
+  button.classList.toggle("signed-in", user !== null);
+  button.querySelector<HTMLElement>(".profile-label")!.textContent =
+    user?.displayName ?? user?.username ?? "your profile";
   profilePage.refresh();
   renderPublicProfileSlot($("public-profile-slot"));
   if (settings.mode === "daily") prepareTicket(dailyNumber(), settings.language);

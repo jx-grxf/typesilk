@@ -66,11 +66,8 @@ body.panel-open #panel {
   letter-spacing: -0.02em;
   line-height: 1;
 }
-#close-settings {
-  color: var(--muted);
-}
-#close-settings:hover {
-  color: var(--accent);
+.panel-head .key {
+  font-size: 0.75rem;
 }
 
 #panel h3 {
@@ -279,7 +276,7 @@ body.account-open #account-dialog {
 }
 .custom-foot {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 22px;
   margin: 0 -22px;
   padding: 12px 22px 14px;
@@ -296,18 +293,8 @@ body.account-open #account-dialog {
 }
 .custom-actions {
   display: flex;
-  gap: 22px;
+  gap: 8px;
   margin-left: auto;
-}
-#custom-cancel:hover {
-  color: var(--ink);
-}
-#custom-start {
-  color: var(--ink);
-}
-#custom-start:hover,
-#custom-start:hover kbd {
-  color: var(--accent);
 }
 
 .pal-foot {
@@ -318,8 +305,10 @@ body.account-open #account-dialog {
   color: var(--muted);
   font-size: var(--text-small);
 }
-.pal-foot kbd {
-  color: var(--ink);
+.pal-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 #account-dialog {
@@ -505,22 +494,24 @@ body.account-open #account-dialog {
   display: none;
 }
 
-body.touch:not(.has-keyboard) :is(#typing, #results, footer, #race-link, #daily-link, #profile-link, #open-settings) {
+/* a touch screen without a keyboard can't take the test, so it gets a page about what works here */
+body.touch:not(.has-keyboard) :is(#typing, #results, footer, #daily-link, .tools > :not(#theme-button), .hint) {
   display: none;
 }
 body.touch:not(.has-keyboard):not(.show-profile) #touch-note {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-2);
+  max-width: 40rem;
   padding: 0 var(--edge);
   animation: rise var(--spring-ms, 500ms) var(--spring, ease) backwards 120ms;
 }
 .touch-title {
-  font-size: clamp(2.2rem, 9vw, 4rem);
+  font-size: clamp(2.4rem, 10vw, 4.2rem);
   font-style: italic;
   font-weight: 300;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
 }
 .touch-text {
   max-width: 34ch;
@@ -529,30 +520,20 @@ body.touch:not(.has-keyboard):not(.show-profile) #touch-note {
   line-height: 1.45;
 }
 .touch-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  font-size: var(--text-lead);
-  font-style: italic;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-top: var(--space-2);
 }
-.touch-links a {
-  color: var(--ink);
-  text-decoration-color: var(--accent);
-  text-underline-offset: 0.18em;
-}
-body.touch:not(.has-keyboard) :is(.again, .profile-back kbd, .hint-short) {
+body.touch:not(.has-keyboard) :is(.again kbd, .profile-back kbd) {
   display: none;
 }
-body.touch:not(.has-keyboard) .colophon {
-  flex-wrap: wrap;
-  row-gap: 4px;
+body.touch:not(.has-keyboard) {
+  overflow-y: auto;
 }
 
 @media (max-width: 1000px) {
   .result-top {
     grid-template-columns: 1fr;
-  }
-  footer .hint {
-    display: none;
   }
 }

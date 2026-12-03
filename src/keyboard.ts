@@ -1,5 +1,6 @@
 import { accountDialogOpen, closeAccountDialog, trapDialogFocus } from "./account-view";
 import type { CustomTextDialog } from "./custom-text";
+import { menuKey, menuOpen } from "./menu";
 import type { Palette } from "./palette";
 import type { ProfilePage } from "./profile-page";
 import { shareResult } from "./results";
@@ -30,6 +31,8 @@ export function listenForKeys(ctx: KeyboardContext): void {
       return;
     }
     if (palette.isOpen || customText.isOpen) return;
+    // an open menu takes its own keys; any other key closes it and carries on to the test
+    if (menuOpen() && menuKey(event)) return;
 
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;

@@ -20,19 +20,21 @@ export class ProfilePage {
         this.toggle();
       });
     }
-    // the logo and the back link on the profile both lead back to the test
+    // the logo, "type" in the nav and the back link on the profile all lead back to the test
     document.addEventListener("click", (event) => {
-      const link = (event.target as HTMLElement).closest("#home-link, .profile-back");
+      const link = (event.target as HTMLElement).closest("#home-link, #type-link, .profile-back");
       if (!link) return;
       event.preventDefault();
       (link as HTMLElement).blur();
       if (this.isOpen) this.hide();
     });
-    $("profile-link").addEventListener("click", (event) => {
-      event.preventDefault();
-      (event.currentTarget as HTMLElement).blur();
-      this.show();
-    });
+  }
+
+  /** The nav marks where you are: the test, or the profile through its chip. */
+  private mark(profile: boolean): void {
+    const daily = $("daily-link").getAttribute("aria-current") === "page";
+    $("type-link").setAttribute("aria-current", profile || daily ? "false" : "page");
+    $("profile-button").setAttribute("aria-current", profile ? "page" : "false");
   }
 
   get isOpen(): boolean {
@@ -46,11 +48,13 @@ export class ProfilePage {
       this.root.scrollTop = 0;
       document.body.classList.add("show-profile");
     });
+    this.mark(true);
     if (push && location.pathname !== "/me") history.pushState(null, "", "/me");
   }
 
   hide(push = true): void {
     void withTransition(() => document.body.classList.remove("show-profile"));
+    this.mark(false);
     if (push && location.pathname === "/me") history.pushState(null, "", "/");
   }
 
