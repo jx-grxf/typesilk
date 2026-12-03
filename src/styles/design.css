@@ -290,3 +290,94 @@ body.design {
   max-width: 720px;
   border: var(--hairline);
 }
+
+/* controls, setup, results and the theme wall */
+.ds-menus {
+  align-items: flex-start;
+}
+.ds-menu {
+  position: static;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.ds-chip-sample .chip-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ds-chip-sample b {
+  font-weight: 400;
+}
+.ds-chip-sample .flame {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.ds-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.ds-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ds-results .hero-number {
+  font-size: clamp(5rem, 13vw, 10rem);
+}
+.ds-results .result-top {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+}
+
+.ds-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-2);
+}
+.ds-specimen {
+  display: grid;
+  gap: 14px;
+  padding: 18px 18px 20px;
+  border: 1px solid var(--control-line);
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.ds-specimen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ds-specimen-head b {
+  font-weight: 400;
+  font-style: italic;
+}
+.ds-specimen-words {
+  display: flex;
+  align-items: center;
+  color: var(--dim);
+  font-size: 2.4rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ds-caret-bar {
+  display: inline-block;
+  width: 3px;
+  height: 0.95em;
+  margin: 0 2px;
+  background: var(--accent);
+}
+.ds-next {
+  color: var(--muted);
+}
+.ds-specimen .seg {
+  justify-self: start;
+}
+@media (max-width: 760px) {
+  .ds-results .result-top {
+    grid-template-columns: 1fr;
+  }
+}

@@ -12,7 +12,9 @@ import { BADGES, medal } from "./badges";
 import { renderCard } from "./card";
 import { renderHeatmap } from "./heatmap";
 import { renderActivity } from "./profile-view";
+import { renderResults } from "./results";
 import { DEFAULTS, type Settings, THEMES } from "./settings";
+import { buildSetupBar } from "./setup-bar";
 import { applySpringTokens, SPRINGS, Spring } from "./spring";
 import type { KeyStats } from "./training";
 import { buildPanel, type Segment, segment, toggleWord } from "./ui";
@@ -205,8 +207,6 @@ function components(): HTMLElement {
       .join(""),
   );
 
-  const hints = el("p", "hint", "<kbd>tab</kbd> restart &nbsp; <kbd>esc</kbd> settings &nbsp; <kbd>⌘k</kbd> commands");
-
   const palette = el("div", "ds-palette");
   palette.innerHTML = `<div class="ds-palette-input">theme</div>
     <div class="pal-row current"><span class="pal-group">theme</span><span class="pal-label">noir</span></div>
@@ -248,8 +248,6 @@ function components(): HTMLElement {
   wrap.append(
     label("Segments and toggle words"),
     segRow,
-    label("Key hints"),
-    hints,
     label("Stat rows"),
     stats,
     label("Command palette rows"),
@@ -266,6 +264,168 @@ function components(): HTMLElement {
     card,
   );
   return wrap;
+}
+
+const FLAME =
+  '<svg class="flame" viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg>';
+
+const CHIP = `<span class="chip ds-chip-sample"><span class="chip-face"><span class="goal-ring" style="--goal: 0.62"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="goal-track" cx="20" cy="20" r="19" /><circle class="goal-fill" cx="20" cy="20" r="19" pathLength="100" /></svg></span><span class="mini-avatar">Y</span></span><span class="chip-text"><span class="profile-label">your profile</span><span class="chip-meta"><span><b>level 12</b></span><span class="ds-streak">${FLAME}<b>9</b></span></span><span class="level-track"><span class="level-fill" style="transform: scaleX(0.4)"></span></span></span></span>`;
+
+/** Buttons, keycaps, the nav track, toggles and a menu, as the app draws them. */
+function controls(): HTMLElement {
+  const wrap = el("div", "ds-components");
+  const label = (text: string): HTMLElement => el("h3", "ds-component", text);
+  const buttons = el(
+    "div",
+    "ds-row",
+    `<button class="btn primary large" type="button"><kbd class="key">tab</kbd> one more</button>
+    <button class="btn" type="button"><kbd class="key">c</kbd> copy image</button>
+    <button class="btn quiet" type="button">cancel</button>
+    <button class="btn small" type="button">edit name</button>
+    <button class="btn danger" type="button">delete my account</button>`,
+  );
+  const nav = el(
+    "nav",
+    "nav-pills",
+    '<a href="#" aria-current="page">type</a><button type="button">daily #33 <i class="live-dot"></i></button><a href="#">race</a><a href="#">leaderboard</a>',
+  );
+  const navRow = el("div", "ds-row");
+  navRow.append(nav, el("div", "", CHIP));
+  const keys = el(
+    "p",
+    "hint",
+    '<kbd class="key">tab</kbd> restart <kbd class="key">esc</kbd> settings <kbd class="key">⌘k</kbd> commands',
+  );
+  const toggles = el("div", "ds-row");
+  toggles.append(
+    toggleWord("punctuation", true, () => {}),
+    toggleWord("numbers", false, () => {}),
+  );
+  const menu = el(
+    "div",
+    "menu open ds-menu",
+    `<div class="menu-list">${[
+      ["zen", "no clock and no count; shift enter ends it", true],
+      ["custom", "type a text of your own", false],
+      ["perfect", "one mistake ends the run", false],
+    ]
+      .map(
+        ([name, note, on], i) =>
+          `<button class="menu-item${i === 1 ? " active" : ""}" type="button" role="menuitemradio" aria-checked="${on}"><span class="menu-text"><b>${name}</b><small>${note}</small></span></button>`,
+      )
+      .join("")}</div>`,
+  );
+  const themes = el(
+    "div",
+    "menu open ds-menu theme-menu",
+    `<div class="menu-list">${THEMES.slice(0, 4)
+      .map(
+        (theme, i) =>
+          `<button class="menu-item" type="button" role="menuitemradio" aria-checked="${i === 0}"><span class="menu-swatch" data-theme="${theme}"><span>Aa</span><i></i></span><span class="menu-text"><b>${theme}</b></span></button>`,
+      )
+      .join("")}</div>`,
+  );
+  const menus = el("div", "ds-row ds-menus");
+  menus.append(menu, themes);
+  wrap.append(
+    label("Buttons"),
+    buttons,
+    label("Navigation and the profile chip"),
+    navRow,
+    label("Keycaps"),
+    keys,
+    label("Toggles"),
+    toggles,
+    label("Menus"),
+    menus,
+  );
+  return wrap;
+}
+
+/** The real setup bar, on its own settings, so it can be played with here. */
+function setup(): HTMLElement {
+  const wrap = el("div", "ds-setup");
+  const left = el("div", "ds-setup-left");
+  const right = el("div", "ds-setup-right");
+  wrap.append(left, right);
+  const settings: Settings = { ...DEFAULTS };
+  const bar = buildSetupBar(
+    left,
+    right,
+    settings,
+    (patch) => {
+      Object.assign(settings, patch);
+      bar.sync();
+    },
+    () => {},
+  );
+  segments.push(...bar.segments);
+  requestAnimationFrame(() => bar.sync());
+  return wrap;
+}
+
+/** The top of a results page with a made-up run, drawn by renderResults itself. */
+function results(): HTMLElement {
+  const wrap = el("div", "ds-results");
+  const series = [62, 88, 97, 104, 109, 101, 112, 118, 115, 120, 117, 123, 119, 116, 121];
+  renderResults(wrap, {
+    wpm: 116.4,
+    raw: 121.2,
+    accuracy: 97.6,
+    consistency: 88,
+    seconds: 15,
+    series,
+    reward: {
+      isBest: true,
+      recorded: true,
+      previousBest: 112,
+      xpGained: 64,
+      levelBefore: 11,
+      levelAfter: 12,
+      froze: false,
+    },
+    counted: true,
+    xp: 4200,
+    failedAt: null,
+    weakKeys: [],
+    weakPairs: [],
+    trend: null,
+    progress: [],
+    streakDays: 9,
+    source: null,
+    keys: sampleKeys(),
+    language: "english",
+    setup: "time 15 · english",
+    daily: null,
+    badges: [],
+    replay: null,
+    percentile: { topPercent: 12, total: 4210 },
+  });
+  // only the number, the verdict, the actions and the chart; the coach and heatmap have their own entries
+  wrap.querySelectorAll(".heatmap, .coach").forEach((node) => node.remove());
+  return wrap;
+}
+
+/** One specimen per theme, each drawn by its own tokens through data-theme. */
+function themeWall(): HTMLElement {
+  const grid = el("div", "ds-wall");
+  for (const theme of THEMES) {
+    const card = el("div", "ds-specimen");
+    card.dataset.theme = theme;
+    card.innerHTML = `<div class="ds-specimen-head"><b>${theme}</b><span class="live-dot"></span></div>
+      <p class="ds-specimen-words"><span class="l ok">ty</span><span class="l bad">o</span><span class="ds-caret-bar"></span><span class="ds-next">ping glides</span></p>`;
+    const modes = segment(
+      ["time", "words", "quote"].map((value) => ({ label: value, value })),
+      "time",
+      () => {},
+    );
+    segments.push(modes);
+    const actions = el("div", "ds-row", '<button class="btn primary" type="button">one more</button>');
+    actions.append(toggleWord("numbers", true, () => {}));
+    card.append(modes.root, actions);
+    grid.append(card);
+  }
+  return grid;
 }
 
 function medals(): HTMLElement {
@@ -342,6 +502,26 @@ main.append(
   ),
   section("Typing states", "The letters you type and the caret, as they look during a run.", typing()),
   section("Motion", "Two springs, computed in src/spring.ts and handed to CSS as linear() curves.", motion()),
+  section(
+    "Controls",
+    "Anything you can press has a surface, an edge and at least a 38 px target (44 px on touch). A filled thumb marks the chosen option; the accent marks state: a toggle that is on, an open daily, a record.",
+    controls(),
+  ),
+  section(
+    "Setup",
+    "The setup under the test, live: three modes on the track, the rest in a menu that says what each one does.",
+    setup(),
+  ),
+  section(
+    "Results",
+    "The number first, then how it compares: a tag against your best, net and raw apart, and a standing when the server has one. Move over the chart, or click it and use the arrow keys.",
+    results(),
+  ),
+  section(
+    "Every theme",
+    "Each card sets data-theme on itself, so it is drawn by that theme's tokens whatever the page uses.",
+    themeWall(),
+  ),
   section("Components", "Rendered by the same code the app uses.", components()),
 );
 document.body.append(main);
