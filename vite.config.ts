@@ -1,5 +1,7 @@
+/// <reference types="vitest/config" />
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
+import { configDefaults } from "vitest/config";
 import { isSiteSection, siteNavHtml } from "./src/site-nav.ts";
 import { themeBootScript } from "./src/themes.ts";
 
@@ -90,6 +92,8 @@ const adminFile = (names: readonly string[] | undefined, ext: string): string | 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [htmlShell(), profilePage(), adminAssets()],
+  // the Playwright smoke tests run in a browser against the build, see playwright.config.ts
+  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
   build: {
     rollupOptions: {
       input: {
