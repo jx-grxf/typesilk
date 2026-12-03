@@ -1,44 +1,98 @@
 /* The daily leaderboard at /daily. */
 
+.page-body.board .start {
+  margin-top: var(--space-3);
+  text-decoration: none;
+}
+
+/* the languages are one control: a track with the shown board filled */
 .board-languages {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  width: fit-content;
+  gap: 2px;
   margin-top: var(--space-4);
-  padding-bottom: var(--space-1);
-  border-bottom: var(--hairline);
-  font-style: italic;
-  color: var(--muted);
+  padding: 3px;
+  border: 1px solid var(--control-line);
+  border-radius: 22px;
+  background: var(--control);
 }
 .board-languages a {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--tap) - 8px);
+  padding: 0 15px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
   text-decoration: none;
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease;
+}
+.board-languages a:hover {
+  background: var(--control-hover);
+  color: var(--ink);
 }
 .board-languages a[aria-current] {
+  background: var(--control-on);
+  box-shadow: inset 0 0 0 1px var(--control-line);
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
 }
 .board-status {
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
   color: var(--muted);
 }
-.board-list {
+
+.board-columns,
+.board-list li {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) 3.6rem 3.4rem;
+  align-items: center;
+  gap: var(--space-1);
+}
+.board-columns {
   margin-top: var(--space-2);
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--ink);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-style: italic;
+}
+.board-columns span:nth-child(n + 3) {
+  text-align: right;
+}
+.board-list {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .board-list li {
-  display: grid;
-  grid-template-columns: 2.4rem 1fr 3.2rem 3.2rem;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: var(--space-1) 0;
+  min-height: 52px;
+  padding: 6px 10px;
   border-bottom: var(--hairline);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
+  transition: background-color var(--fast) ease;
+}
+.board-list li:hover {
+  background: var(--control);
+}
+/* you, when you're on it: a filled row with the accent at its edge */
+.board-list li.you {
+  border-radius: 10px;
+  background: var(--control-on);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 .board-rank,
 .board-acc {
   color: var(--muted);
+}
+/* the record of the day carries the accent, like a record on the results page */
+.board-list li:first-child .board-rank,
+.board-list li:first-child .board-wpm {
+  color: var(--accent);
+}
+.board-wpm {
+  font-size: 1.25rem;
 }
 .board-wpm,
 .board-acc {
@@ -46,8 +100,8 @@
 }
 .board-who {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
 .board-who b {
@@ -66,11 +120,36 @@
 }
 .board-face {
   flex: none;
-  align-self: center;
-  width: 22px;
-  height: 22px;
-  border: var(--hairline);
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--control-line-strong);
   border-radius: 50%;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--ink);
+}
+
+@media (max-width: 520px) {
+  .board-languages {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .board-languages a {
+    padding: 0 12px;
+  }
+  .board-columns,
+  .board-list li {
+    grid-template-columns: 2rem minmax(0, 1fr) 3rem 2.8rem;
+    gap: 6px;
+  }
+  .board-columns,
+  .board-list li {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .board-who small {
+    display: none;
+  }
 }

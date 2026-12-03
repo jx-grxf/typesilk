@@ -69,6 +69,20 @@
   background: var(--control-hover);
   color: var(--ink);
 }
+.btn.small {
+  min-height: 32px;
+  padding: 0 13px;
+  font-size: var(--text-label);
+}
+/* a step you can't take back: the accent names the risk, the outline keeps it from shouting */
+.btn.danger {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+}
+.btn.danger:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
 .btn.icon {
   width: var(--tap);
   padding: 0;

@@ -137,6 +137,18 @@
 .activity-board {
   position: relative;
 }
+@media (max-width: 640px) {
+  .activity-board {
+    overflow-x: auto;
+    padding-top: 84px;
+    margin-top: -84px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .activity svg {
+    min-width: 680px;
+  }
+}
 .activity svg {
   display: block;
   width: 100%;

@@ -73,17 +73,16 @@ function text<K extends keyof HTMLElementTagNameMap>(
 
 function signInLinks(): HTMLElement {
   const row = text("p", "signin-links", "");
-  signInProviders().forEach((provider, index) => {
-    if (index > 0) row.append(" · ");
-    const link = text("a", "", `Sign in with ${PROVIDER_NAMES[provider]}`);
+  for (const provider of signInProviders()) {
+    const link = text("a", "btn", `Sign in with ${PROVIDER_NAMES[provider]}`);
     link.href = `/api/auth/${provider}`;
     row.append(link);
-  });
+  }
   return row;
 }
 
 function closeButton(label: string): HTMLButtonElement {
-  const button = text("button", "account-close", label);
+  const button = text("button", "btn quiet account-close", label);
   button.type = "button";
   button.addEventListener("click", closeAccountDialog);
   return button;
@@ -151,7 +150,7 @@ export function openNames(suggested = ""): void {
   const display = field("Display name", "board-name", user.displayName ?? "", "What people see next to your speed.");
   const error = text("p", "account-error", "");
   error.setAttribute("role", "alert");
-  const submit = text("button", "account-save", "save");
+  const submit = text("button", "btn primary account-save", "save");
   submit.type = "submit";
   const foot = document.createElement("div");
   foot.className = "account-foot";
@@ -203,7 +202,7 @@ export function signOutNow(): void {
 export function openDeleteAccount(): void {
   const foot = document.createElement("div");
   foot.className = "account-foot";
-  const remove = text("button", "account-save", "delete my account");
+  const remove = text("button", "btn danger", "delete my account");
   remove.type = "button";
   remove.addEventListener("click", () => {
     void deleteAccount().then((done) => {
@@ -225,7 +224,7 @@ export function openDeleteAccount(): void {
 }
 
 function linkButton(label: string, action: () => void): HTMLButtonElement {
-  const button = text("button", "", label);
+  const button = text("button", "btn small", label);
   button.type = "button";
   button.addEventListener("click", action);
   return button;
@@ -264,7 +263,7 @@ export function publicProfileControls(): HTMLElement[] {
   if (!user.username) return [linkButton("pick a name first", () => openNames())];
   const toggle = linkButton(user.publicProfile ? "make private" : "make public", () => void togglePublicProfile());
   if (!user.publicProfile) return [toggle];
-  const view = text("a", "", "public page");
+  const view = text("a", "btn small", "public page");
   view.href = `/u/${user.username}`;
   return [view, shareButton(user.username), toggle];
 }
@@ -291,7 +290,7 @@ export function renderAccountRow(root: HTMLElement): void {
     if (user.username) who.append(text("small", "", `@${user.username}`));
     const actions = document.createElement("span");
     actions.className = "account-actions";
-    const board = text("a", "", "daily board");
+    const board = text("a", "btn small", "daily board");
     board.href = "/daily";
     const remove = linkButton("delete account", openDeleteAccount);
     actions.append(
@@ -311,7 +310,7 @@ export function showDailyRank(results: HTMLElement, daily: number, language: Lan
   const line = text("p", "daily-rank", "");
   results.querySelector(".headline")?.append(line);
   const boardLink = (): HTMLAnchorElement => {
-    const link = text("a", "", "See the board");
+    const link = text("a", "btn small", "See the board");
     link.href = `/daily?day=${daily}&lang=${language}`;
     return link;
   };

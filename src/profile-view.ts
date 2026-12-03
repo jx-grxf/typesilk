@@ -113,6 +113,10 @@ export function renderActivity(days: Days): HTMLElement {
   legend.innerHTML =
     '<span>less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>more</span>';
   figure.append(head, board, legend);
+  // on a narrow screen the year scrolls, and it opens on the latest weeks
+  requestAnimationFrame(() => {
+    board.scrollLeft = board.scrollWidth;
+  });
   return figure;
 }
 
@@ -158,9 +162,9 @@ function figure(label: string, value: string, note = ""): string {
 export function renderProfile(root: HTMLElement, profile: Profile, language: Language): void {
   root.replaceChildren();
   const backTop = document.createElement("a");
-  backTop.className = "profile-back";
+  backTop.className = "profile-back btn quiet";
   backTop.href = "/";
-  backTop.innerHTML = '<span aria-hidden="true">←</span> back to typing <kbd>esc</kbd>';
+  backTop.innerHTML = '<span aria-hidden="true">←</span> back to typing <kbd class="key">esc</kbd>';
   const head = document.createElement("header");
   head.className = "profile-head";
   const typedMs = Object.values(profile.days).reduce((sum, day) => sum + day.ms, 0);
@@ -211,7 +215,7 @@ export function renderProfile(root: HTMLElement, profile: Profile, language: Lan
   badges.append(badgesTitle, grid);
   const back = document.createElement("p");
   back.className = "again";
-  back.innerHTML = "<kbd>esc</kbd> back to typing";
+  back.innerHTML = '<a class="btn profile-back" href="/"><kbd class="key">esc</kbd> back to typing</a>';
   const speeds = profile.history.slice(-60).map((run) => run.wpm);
   const progress =
     speeds.length >= 3

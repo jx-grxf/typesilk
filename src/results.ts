@@ -97,7 +97,6 @@ function actionButton(label: string, key: string, done: string, action: "copy" |
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-const WIDTH = 1200;
 const HEIGHT = 180;
 const PAD = { left: 36, right: 8, top: 14, bottom: 26 };
 
@@ -134,6 +133,8 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
   readout.setAttribute("aria-hidden", "true");
   caption.append(title, readout);
 
+  // drawn at about the width it will show at, so the labels keep their size on a phone too
+  const WIDTH = Math.round(Math.min(1200, Math.max(340, window.innerWidth - 40)));
   const root = svg("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, "aria-label": labels.description });
   const plotW = WIDTH - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
