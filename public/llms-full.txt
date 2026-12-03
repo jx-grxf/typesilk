@@ -28,7 +28,7 @@ English, German, Spanish and French, with optional punctuation and numbers. Word
 
 ## How speed is measured
 
-Words per minute (wpm) counts correct characters divided by five, per minute of typing. A run at 60 wpm is 300 correct characters per minute.
+Words per minute (wpm) counts correct characters divided by five, per minute of typing. A run at 60 wpm is 300 correct characters per minute. A word only counts, with its space, once it is typed without a mistake, the same rule Monkeytype uses. Raw wpm counts every key.
 
 ## Results and progress
 

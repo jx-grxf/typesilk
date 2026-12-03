@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { wpm } from "../../src/engine";
 import { REMOVED_CLOSE, type ServerMessage } from "../../src/race-protocol";
 import { RaceRoom } from "../race";
 import { harness, OTHER_ID, type Harness } from "./harness";
@@ -247,5 +248,17 @@ describe("finishes not counted", () => {
     await fake.settle();
     expect(h.sqlite.prepare("SELECT COUNT(*) AS n FROM race_flags").get()).toEqual({ n: 0 });
     expect(host.finish).toMatchObject({ place: 1 });
+  });
+
+  it("score a word with a mistake as zero, the way the browser does", async () => {
+    const host = seat("host", HOST_DEVICE);
+    seat("guest", GUEST_DEVICE);
+    inside.phase = "racing";
+    inside.words = ["to", "be"];
+    inside.startAt = Date.now() - 10_000;
+    inside.receive(host, JSON.stringify({ t: "finish", log: { keys: ["t", "x", " ", "b", "e"], gaps: [0, 300, 250, 320, 280] } }));
+    await fake.settle();
+    expect((host.finish as { wpm: number }).wpm).toBeCloseTo(wpm(2, 1150));
+    expect(host.finish).toMatchObject({ place: 1, accuracy: 60 });
   });
 });

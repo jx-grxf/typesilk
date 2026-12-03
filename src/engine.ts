@@ -10,14 +10,6 @@ export type KeyResult =
   | { kind: "clear"; wordIndex: number; previous: string }
   | { kind: "back"; wordIndex: number };
 
-function positionalMatches(input: string, word: string): number {
-  let count = 0;
-  for (let i = 0; i < input.length && i < word.length; i++) {
-    if (input[i] === word[i]) count++;
-  }
-  return count;
-}
-
 export class TypingEngine {
   readonly words: string[];
   readonly inputs: string[] = [""];
@@ -44,9 +36,15 @@ export class TypingEngine {
     this.words.push(...words);
   }
 
-  /** Characters that count towards wpm: correct letters plus the spaces of perfect words. */
+  /**
+   * Characters that count towards wpm, the way Monkeytype counts them: a committed word counts
+   * with its space only when it was typed perfectly, and the word in progress counts only while
+   * it has no mistake in it. Free mode has no target text, so everything typed counts.
+   */
   get correctChars(): number {
-    return this.committedChars + positionalMatches(this.input, this.word);
+    const { input, word } = this;
+    const active = this.free || word.startsWith(input) ? input.length : 0;
+    return this.committedChars + active;
   }
 
   get accuracy(): number {
@@ -80,7 +78,7 @@ export class TypingEngine {
     if (input.length === 0 || wordIndex >= this.words.length) return { kind: "ignored" };
     const perfect = input === word;
     this.count(perfect);
-    this.committedChars += positionalMatches(input, word) + (perfect ? 1 : 0);
+    if (perfect) this.committedChars += word.length + 1;
     this.wordIndex++;
     this.inputs[this.wordIndex] = "";
     if (this.free) this.words.push("");
@@ -107,8 +105,8 @@ export class TypingEngine {
     if (previous < 0) return { kind: "ignored" };
     const previousInput = this.inputs[previous] ?? "";
     const previousWord = this.words[previous] ?? "";
+    // Only flawed words can be reopened, and those never added to committedChars.
     if (previousInput === previousWord) return { kind: "ignored" };
-    this.committedChars -= positionalMatches(previousInput, previousWord);
     this.inputs.length = wordIndex;
     this.wordIndex = previous;
     return { kind: "back", wordIndex: previous };

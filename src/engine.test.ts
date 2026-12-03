@@ -17,10 +17,10 @@ describe("TypingEngine", () => {
     expect(engine.accuracy).toBe(100);
   });
 
-  it("does not count the space of a flawed word", () => {
+  it("counts nothing of a committed word with a mistake", () => {
     const engine = new TypingEngine(["hi", "you"]);
     type(engine, "ho ");
-    expect(engine.correctChars).toBe(1);
+    expect(engine.correctChars).toBe(0);
     expect(engine.totalKeys).toBe(3);
     expect(engine.correctKeys).toBe(1);
     expect(engine.streak).toBe(0);
@@ -41,14 +41,15 @@ describe("TypingEngine", () => {
     expect(engine.insert("x").kind).toBe("ignored");
   });
 
-  it("goes back only into flawed words and restores the count", () => {
+  it("goes back only into flawed words without double-counting them", () => {
     const engine = new TypingEngine(["ab", "cd", "ef"]);
     type(engine, "ab cx ");
-    expect(engine.correctChars).toBe(4);
+    expect(engine.correctChars).toBe(3);
     expect(engine.backspace()).toEqual({ kind: "back", wordIndex: 1 });
     expect(engine.input).toBe("cx");
-    expect(engine.correctChars).toBe(4);
+    expect(engine.correctChars).toBe(3);
     engine.backspace();
+    expect(engine.correctChars).toBe(4);
     engine.backspace();
     expect(engine.backspace()).toEqual({ kind: "ignored" });
     expect(engine.wordIndex).toBe(1);
@@ -75,6 +76,100 @@ describe("TypingEngine", () => {
     type(engine, "a ");
     expect(engine.insert("b").kind).toBe("ignored");
     expect(engine.space().kind).toBe("ignored");
+  });
+});
+
+describe("Monkeytype wpm counting", () => {
+  it("counts a perfect committed word with its space", () => {
+    const engine = new TypingEngine(["hello", "world"]);
+    type(engine, "hello ");
+    expect(engine.correctChars).toBe(6);
+  });
+
+  it("counts a committed word with one wrong letter as zero", () => {
+    const engine = new TypingEngine(["hello", "world"]);
+    type(engine, "hellp ");
+    expect(engine.correctChars).toBe(0);
+  });
+
+  it("counts committed words that are too short or too long as zero", () => {
+    const engine = new TypingEngine(["hello", "world", "again"]);
+    type(engine, "hell worlds ");
+    expect(engine.correctChars).toBe(0);
+  });
+
+  it("counts the active word only while it has no mistake", () => {
+    const engine = new TypingEngine(["hello", "world"]);
+    type(engine, "hello wor");
+    expect(engine.correctChars).toBe(9);
+    engine.insert("x");
+    expect(engine.correctChars).toBe(6);
+    engine.insert("l");
+    expect(engine.correctChars).toBe(6);
+  });
+
+  it("drops an active word that runs past its end", () => {
+    const engine = new TypingEngine(["hi", "you"]);
+    type(engine, "hi youu");
+    expect(engine.correctChars).toBe(3);
+  });
+
+  it("counts the active word again once the mistake is deleted", () => {
+    const engine = new TypingEngine(["hello"]);
+    type(engine, "hex");
+    expect(engine.correctChars).toBe(0);
+    engine.backspace();
+    expect(engine.correctChars).toBe(2);
+  });
+
+  it("counts a reopened word once it is fixed and committed cleanly", () => {
+    const engine = new TypingEngine(["ab", "cd", "ef"]);
+    type(engine, "ab cx ");
+    expect(engine.correctChars).toBe(3);
+    engine.backspace();
+    engine.backspace();
+    engine.insert("d");
+    expect(engine.correctChars).toBe(5);
+    engine.space();
+    expect(engine.correctChars).toBe(6);
+    type(engine, "ef");
+    expect(engine.correctChars).toBe(8);
+    expect(engine.lastWordDone).toBe(true);
+  });
+
+  it("does not count a reopened word that is committed with the mistake again", () => {
+    const engine = new TypingEngine(["ab", "cd", "ef"]);
+    type(engine, "ab cx ");
+    engine.backspace();
+    engine.space();
+    expect(engine.correctChars).toBe(3);
+    expect(engine.wordIndex).toBe(2);
+  });
+
+  it("does not count a whole-word clear and retype twice", () => {
+    const engine = new TypingEngine(["quick", "fox"]);
+    type(engine, "quikc");
+    engine.backspace(true);
+    type(engine, "quick ");
+    expect(engine.correctChars).toBe(6);
+  });
+
+  it("counts the clean part of a word when a timed run ends mid-word", () => {
+    const engine = new TypingEngine(["the", "quick", "fox"]);
+    type(engine, "the qui");
+    expect(engine.correctChars).toBe(7);
+    const flawed = new TypingEngine(["the", "quick", "fox"]);
+    type(flawed, "the qiu");
+    expect(flawed.correctChars).toBe(4);
+  });
+
+  it("keeps raw keys and accuracy independent of the wpm count", () => {
+    const engine = new TypingEngine(["ab", "cd"]);
+    type(engine, "ax cd");
+    expect(engine.totalKeys).toBe(5);
+    expect(engine.correctKeys).toBe(3);
+    expect(engine.accuracy).toBe(60);
+    expect(engine.correctChars).toBe(2);
   });
 });
 
@@ -124,6 +219,14 @@ describe("free mode", () => {
     expect(engine.words).toEqual(["anything", "goes", ""]);
     expect(engine.correctChars).toBe(14);
     expect(engine.accuracy).toBe(100);
+  });
+
+  it("counts every typed letter of the word in progress", () => {
+    const engine = new TypingEngine([], true);
+    type(engine, "zen mo");
+    expect(engine.correctChars).toBe(6);
+    engine.backspace();
+    expect(engine.correctChars).toBe(5);
   });
 
   it("shrinks the word on backspace", () => {

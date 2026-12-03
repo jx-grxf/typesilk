@@ -47,6 +47,26 @@ describe("replay", () => {
     expect(result.accuracy).toBe(engine.accuracy);
   });
 
+  it("scores a flawed word as zero but still finishes", () => {
+    const result = replay(words, typed("the quikc fox"));
+    expect(result.finished).toBe(true);
+    expect(result.wpm).toBeCloseTo(wpm(4 + 3, 1200));
+    expect(result.rawWpm).toBeCloseTo(wpm(13, 1200));
+  });
+
+  it("scores a word that was reopened and fixed", () => {
+    const keys = [..."the quikc ", BACKSPACE, BACKSPACE, BACKSPACE, ..."ck fox"];
+    const result = replay(words, { keys, gaps: keys.map((_, i) => (i === 0 ? 0 : 100)) });
+    expect(result.finished).toBe(true);
+    expect(result.wpm).toBeCloseTo(wpm(13, (keys.length - 1) * 100));
+    expect(result.accuracy).toBeLessThan(100);
+  });
+
+  it("counts only the clean part of an unfinished last word", () => {
+    expect(replay(words, typed("the qui")).wpm).toBeCloseTo(wpm(7, 1000));
+    expect(replay(words, typed("the qiu")).wpm).toBeCloseTo(wpm(4, 1000));
+  });
+
   it("treats an empty log as unfinished", () => {
     expect(replay(words, { keys: [], gaps: [] }).finished).toBe(false);
   });
