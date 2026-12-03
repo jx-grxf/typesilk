@@ -329,7 +329,8 @@ body.racing .race > h1 { display: none; }
 body.racing .page-body.race { padding-top: clamp(24px, 6vh, 64px); }
 
 .race-tracks { margin-top: var(--space-3); padding: 0; list-style: none; }
-.race-tracks li { display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.race-tracks li { display: grid; grid-template-columns: minmax(6rem, 14rem) 1fr auto; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.race-remove { font-size: var(--text-label); }
 .race-tracks b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .race-track { position: relative; height: 1px; background: var(--rule); }
 .race-fill { position: absolute; inset: -1px 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 150ms linear; }

@@ -9,6 +9,8 @@ export const RACE_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 export const RACE_LENGTHS = [25, 50, 100] as const;
 export type RaceLength = (typeof RACE_LENGTHS)[number];
 export const COUNTDOWN_MS = 3000;
+/** The close code a removed player's socket gets, from the host or the admin. */
+export const REMOVED_CLOSE = 4000;
 
 export type RaceSetup = { language: Language; words: RaceLength };
 export const DEFAULT_SETUP: RaceSetup = { language: "english", words: 25 };
@@ -47,7 +49,8 @@ export type ClientMessage =
   | { t: "ready"; ready: boolean }
   | { t: "progress"; chars: number }
   | { t: "finish"; log: RunLog }
-  | { t: "rematch" };
+  | { t: "rematch" }
+  | { t: "kick"; id: string };
 
 export type ServerMessage = RoomState | { t: "progress"; id: string; chars: number } | { t: "error"; code: string };
 
