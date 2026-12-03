@@ -21,13 +21,13 @@ function key(secret: string): Promise<CryptoKey> {
   ]);
 }
 
-export async function signTicket(ticket: Ticket, secret: string): Promise<string> {
+export async function signTicket<T = Ticket>(ticket: T, secret: string): Promise<string> {
   const payload = base64url(encoder.encode(JSON.stringify(ticket)));
   const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
   return `${payload}.${base64url(new Uint8Array(signature))}`;
 }
 
-export async function verifyTicket(token: unknown, secret: string): Promise<Ticket | null> {
+export async function verifyTicket<T = Ticket>(token: unknown, secret: string): Promise<T | null> {
   if (typeof token !== "string" || token.length > 1024) return null;
   const [payload, signature, ...rest] = token.split(".");
   if (!payload || !signature || rest.length > 0) return null;
@@ -39,7 +39,7 @@ export async function verifyTicket(token: unknown, secret: string): Promise<Tick
       encoder.encode(payload),
     );
     if (!valid) return null;
-    return JSON.parse(new TextDecoder().decode(fromBase64url(payload))) as Ticket;
+    return JSON.parse(new TextDecoder().decode(fromBase64url(payload))) as T;
   } catch {
     // malformed base64 is just a bad ticket
     return null;

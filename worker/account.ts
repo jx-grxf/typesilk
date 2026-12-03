@@ -1,5 +1,7 @@
+import type { RankedSetup } from "../src/ranked";
 import { clearSession, currentUser, enabledProviders, type SessionUser, sessionToken } from "./auth";
 import { type Env, fail, json, sha256 } from "./http";
+import { forgetSetup } from "./leaderboard";
 import { validUsername } from "./names";
 import { forgetPublicProfile } from "./public";
 import { namesBody, parseBody } from "./schemas";
@@ -44,8 +46,13 @@ export async function updateNames(request: Request, env: Env, user: SessionUser)
 }
 
 export async function deleteAccount(request: Request, env: Env, user: SessionUser): Promise<Response> {
+  const { results: boards } = await env.DB.prepare("SELECT mode, length, language FROM setup_bests WHERE user_id = ?")
+    .bind(user.id)
+    .all<RankedSetup>();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM daily_runs WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM setup_bests WHERE user_id = ?").bind(user.id),
+    env.DB.prepare("DELETE FROM ranked_runs WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM profile_shares WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM removed_bests WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM race_flags WHERE user_id = ?").bind(user.id),
@@ -54,6 +61,7 @@ export async function deleteAccount(request: Request, env: Env, user: SessionUse
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),
   ]);
   await forgetPublicProfile(request, user.username);
+  await Promise.all(boards.map((setup) => forgetSetup(request, setup)));
   return json({ ok: true }, 200, clearSession());
 }
 

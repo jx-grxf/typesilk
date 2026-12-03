@@ -1,5 +1,7 @@
+import { isRankedSetup, type RankedSetup, setupRecordKey } from "../src/ranked";
 import type { SessionUser } from "./auth";
 import { type Env, fail, json, sameId } from "./http";
+import { forgetSetup } from "./leaderboard";
 import type { RemovedBest } from "./profile-limits";
 import { forgetPublicProfile, publicStats, shownStats } from "./public";
 import { removeFromRace } from "./race";
@@ -205,15 +207,53 @@ export const removeBestAction: AdminAction = async (request, env, admin, body) =
     .first<{ username: string | null }>();
   const bests = owner ? (await publicStats(env.DB, user)).bests : {};
   // a plain object answers "constructor" too, and that would be no best at all
-  const best = Object.hasOwn(bests, key) ? bests[key] : undefined;
-  if (!owner || !best) return fail("not_found", 404);
-  await env.DB.prepare(
-    `INSERT INTO removed_bests (user_id, record_key, wpm, removed_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (user_id, record_key) DO UPDATE SET wpm = MIN(removed_bests.wpm, excluded.wpm), removed_at = excluded.removed_at`,
-  )
-    .bind(user, key, best.wpm, Date.now())
-    .run();
+  const synced = Object.hasOwn(bests, key) ? bests[key] : undefined;
+  const setup = rankedSetupOf(key);
+  const ranked = setup ? await rankedBest(env.DB, user, setup) : null;
+  // the synced best decides, as it always has; the board's runs at that speed and above go with it
+  const wpm = synced?.wpm ?? ranked?.wpm;
+  if (!owner || wpm === undefined) return fail("not_found", 404);
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO removed_bests (user_id, record_key, wpm, removed_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (user_id, record_key) DO UPDATE SET wpm = MIN(removed_bests.wpm, excluded.wpm), removed_at = excluded.removed_at`,
+    ).bind(user, key, wpm, Date.now()),
+  ];
+  if (setup) statements.push(...dropRankedFrom(env.DB, user, setup, wpm));
+  await env.DB.batch(statements);
   await forgetPublicProfile(request, owner.username);
-  await log(env, admin, "remove_best", `user:${user}`, { key, wpm: best.wpm });
+  if (setup) await forgetSetup(request, setup);
+  await log(env, admin, "remove_best", `user:${user}`, { key, wpm });
   return json({ ok: true });
 };
+
+/** The ranked setup a record key names, like "time:30:english::", or null for any other setup. */
+function rankedSetupOf(key: string): RankedSetup | null {
+  const [mode, length, language] = key.split(":");
+  const setup = { mode, length: Number(length), language } as RankedSetup;
+  return isRankedSetup(setup.mode, setup.length, setup.language) && setupRecordKey(setup) === key ? setup : null;
+}
+
+function rankedBest(db: D1Database, user: string, setup: RankedSetup): Promise<{ wpm: number } | null> {
+  return db
+    .prepare("SELECT wpm FROM setup_bests WHERE user_id = ? AND mode = ? AND length = ? AND language = ?")
+    .bind(user, setup.mode, setup.length, setup.language)
+    .first<{ wpm: number }>();
+}
+
+/** Deletes the verified runs at `wpm` and above, then falls back to the fastest run left below it. */
+function dropRankedFrom(db: D1Database, user: string, setup: RankedSetup, wpm: number): D1PreparedStatement[] {
+  const where = "user_id = ? AND mode = ? AND length = ? AND language = ?";
+  const args = [user, setup.mode, setup.length, setup.language] as const;
+  return [
+    db.prepare(`DELETE FROM ranked_runs WHERE ${where} AND wpm >= ?`).bind(...args, wpm),
+    db.prepare(`DELETE FROM setup_bests WHERE ${where}`).bind(...args),
+    db
+      .prepare(
+        `INSERT INTO setup_bests (user_id, mode, length, language, run_id, wpm, raw_wpm, accuracy, created_at)
+         SELECT user_id, mode, length, language, id, wpm, raw_wpm, accuracy, created_at FROM ranked_runs
+         WHERE ${where} ORDER BY wpm DESC, created_at ASC LIMIT 1`,
+      )
+      .bind(...args),
+  ];
+}

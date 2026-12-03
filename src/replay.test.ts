@@ -82,3 +82,38 @@ describe("RunRecorder", () => {
     expect(recorder.log.keys).toEqual([]);
   });
 });
+
+describe("replay of a time test", () => {
+  const text = ["the", "quick", "fox", "jumps", "over"];
+
+  it("rates the run over the whole time and doesn't need the end of the text", () => {
+    const result = replay(text, typed("the quick ", 100), 15_000);
+    expect(result.finished).toBe(true);
+    expect(result.durationMs).toBe(15_000);
+    expect(result.wpm).toBeCloseTo(wpm(10, 15_000));
+    expect(result.samples).toHaveLength(15);
+    expect(result.samples[14]).toBe(10);
+  });
+
+  it("takes a key just after the limit, as the app's timer can", () => {
+    const keys = [..."the qu"];
+    const gaps = [0, 100, 100, 100, 100, 15_000 - 500 + 400];
+    expect(replay(text, { keys, gaps }, 15_000).finished).toBe(true);
+  });
+
+  it("refuses keys well past the limit", () => {
+    const keys = [..."the qu"];
+    const gaps = [0, 100, 100, 100, 100, 16_000];
+    expect(replay(text, { keys, gaps }, 15_000).finished).toBe(false);
+  });
+
+  it("refuses a run that reached the end of the text", () => {
+    expect(replay(["the", "fox"], typed("the fox"), 15_000).finished).toBe(false);
+  });
+
+  it("samples the correct characters once a second", () => {
+    const result = replay(text, typed("the quick", 400));
+    expect(result.durationMs).toBe(3200);
+    expect(result.samples).toEqual([3, 5, 8]);
+  });
+});

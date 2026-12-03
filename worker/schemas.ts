@@ -60,6 +60,23 @@ export const dailyLog = z
   })
   .refine((log) => log.keys.length === log.gaps.length);
 
+/** POST /api/runs/ticket. Which setups rank is the handler's call, so a wrong one answers not_ranked. */
+export const rankedTicketBody = z.object({ mode: z.string(), length: integer, language: languageSchema });
+
+/** POST /api/runs, first pass, for the same reason as the daily's. */
+export const rankedRunBody = z.object({
+  ticket: z.unknown().optional(),
+  attempt: z.unknown().optional(),
+  keys: z.unknown().optional(),
+  gaps: z.unknown().optional(),
+});
+
+/** GET /api/percentile/...?wpm= */
+export const percentileQuery = z
+  .string()
+  .regex(/^\d{1,3}(\.\d{1,4})?$/)
+  .transform(Number);
+
 /** A race finish. Gaps are whole milliseconds and a single pause can't stretch past a minute. */
 export const raceLog = z
   .object({

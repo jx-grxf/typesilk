@@ -3,6 +3,7 @@ import { deleteAccount, logout, readMe, updateNames } from "./account";
 import { handleAuth, type Provider } from "./auth";
 import { isLanguage, issueTicket, readBoard, submitRun } from "./daily";
 import { type Env, fail } from "./http";
+import { issueRankedTicket, parseSetup, readLeaderboard, readPercentile, submitRankedRun } from "./leaderboard";
 import {
   type AppContext,
   type AppEnv,
@@ -63,6 +64,21 @@ api.get("/daily/:daily{[0-9]+}/:language{[a-z]+}", (c) => {
   const { daily, language } = c.req.param();
   if (daily.length > 6 || !isLanguage(language)) return fail("not_found", 404);
   return readBoard(c.req.raw, c.env, Number(daily), language);
+});
+
+api.post("/runs/ticket", signedIn, (c) => issueRankedTicket(c.req.raw, c.env, c.var.user));
+api.all("/runs/ticket", methodNotAllowed);
+api.post("/runs", signedIn, (c) => submitRankedRun(c.req.raw, c.env, c.var.user));
+api.all("/runs", methodNotAllowed);
+api.get("/leaderboard/:mode{[a-z]+}/:length{[0-9]+}/:language{[a-z]+}", (c) => {
+  const { mode, length, language } = c.req.param();
+  const setup = length.length > 3 ? null : parseSetup(mode, length, language);
+  return setup ? readLeaderboard(c.req.raw, c.env, setup) : fail("not_found", 404);
+});
+api.get("/percentile/:mode{[a-z]+}/:length{[0-9]+}/:language{[a-z]+}", (c) => {
+  const { mode, length, language } = c.req.param();
+  const setup = length.length > 3 ? null : parseSetup(mode, length, language);
+  return setup ? readPercentile(c.req.raw, c.env, setup, url(c)) : fail("not_found", 404);
 });
 
 api.all("/profile", (c) => handleProfile(c.req.raw, c.env, url(c)));

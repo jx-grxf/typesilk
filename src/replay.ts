@@ -13,11 +13,22 @@ export type ReplayResult = {
   rawWpm: number;
   accuracy: number;
   durationMs: number;
+  /** Correct characters after each whole second, the way the app samples them for the chart. */
+  samples: number[];
 };
 
-/** Feeds a log through the same engine the app types into. The server trusts only this. */
-export function replay(words: string[], log: RunLog): ReplayResult {
+// a time test ends on the next timer tick, so a key or two can land just after the limit
+export const TIME_LIMIT_GRACE_MS = 500;
+
+/**
+ * Feeds a log through the same engine the app types into. The server trusts only this.
+ * With `limitMs` it is a time test: the run ends on the clock, not at the end of the text, and is
+ * rated over exactly that long, the way the app rates it.
+ */
+export function replay(words: string[], log: RunLog, limitMs?: number): ReplayResult {
   const engine = new TypingEngine(words);
+  const timed = limitMs !== undefined;
+  const samples: number[] = [];
   let durationMs = 0;
   let done = false;
   let keysAfterEnd = false;
@@ -28,6 +39,11 @@ export function replay(words: string[], log: RunLog): ReplayResult {
     }
     const key = log.keys[i]!;
     durationMs += log.gaps[i] ?? 0;
+    if (timed && durationMs > limitMs + TIME_LIMIT_GRACE_MS) {
+      keysAfterEnd = true;
+      break;
+    }
+    while (samples.length < Math.floor(durationMs / 1000)) samples.push(engine.correctChars);
     if (key === " ") {
       if (engine.space().kind === "commit" && engine.wordIndex >= engine.words.length) done = true;
     } else if (key === BACKSPACE) {
@@ -38,13 +54,21 @@ export function replay(words: string[], log: RunLog): ReplayResult {
       done = true;
     }
   }
+  if (timed) {
+    while (samples.length < Math.floor(limitMs / 1000)) samples.push(engine.correctChars);
+    durationMs = limitMs;
+  } else {
+    while (samples.length < Math.floor(durationMs / 1000)) samples.push(engine.correctChars);
+  }
   const rateMs = Math.max(durationMs, MIN_RATE_MS);
   return {
-    finished: done && !keysAfterEnd,
+    // a time test that ran out of text was typed against a shorter text than the app would show
+    finished: timed ? !done && !keysAfterEnd && log.keys.length > 0 : done && !keysAfterEnd,
     wpm: wpm(engine.correctChars, rateMs),
     rawWpm: wpm(engine.totalKeys, rateMs),
     accuracy: engine.accuracy,
     durationMs,
+    samples,
   };
 }
 
