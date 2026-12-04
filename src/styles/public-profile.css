@@ -30,6 +30,16 @@
   padding-top: var(--space-3);
   border-top: var(--hairline);
 }
+/* a name with no public profile: the heading, why, and the way back */
+.public-profile > h1 {
+  overflow-wrap: anywhere;
+}
+.public-profile > .lead {
+  margin-top: 0;
+}
+.public-back {
+  align-self: flex-start;
+}
 .public-profile .avatar {
   padding: 10px;
   border-color: var(--control-line-strong);

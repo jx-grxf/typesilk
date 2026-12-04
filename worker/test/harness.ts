@@ -20,6 +20,7 @@ export async function harness(overrides: Partial<Env> = {}) {
     if (path === "/404")
       return new Response("<h1>No page at this address.</h1>", { headers: { "Content-Type": "text/html" } });
     if (path === "/race") return new Response("race page", { headers: { "Content-Type": "text/html" } });
+    if (path === "/u") return new Response("profile page", { headers: { "Content-Type": "text/html" } });
     return new Response("missing", { status: 404 });
   });
   const env: Env = {
