@@ -426,7 +426,11 @@ body.account-open #account-dialog {
 .signin-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+.signin-links .signin-stay {
+  margin-left: 4px;
 }
 #account-dialog .signin-links {
   margin-top: var(--space-3);

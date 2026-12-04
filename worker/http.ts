@@ -45,8 +45,10 @@ export const json = (body: unknown, status = 200, headers: Record<string, string
 
 export const fail = (error: string, status: number): Response => json({ error }, status);
 
-export function cookie(name: string, value: string, maxAge: number): string {
-  return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+/** A null `maxAge` makes a cookie that ends when the browser closes. */
+export function cookie(name: string, value: string, maxAge: number | null): string {
+  const age = maxAge === null ? "" : `; Max-Age=${maxAge}`;
+  return `${name}=${value}; Path=/${age}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 export function readCookie(request: Request, name: string): string | null {
