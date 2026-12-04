@@ -3,7 +3,7 @@
 // with glass turned off.
 
 const GLASS =
-  ".btn, .seg, .nav-pills, .site-nav, .tools, .chip, .site-account, .toggle-word, .board-kinds, .board-languages, .race-options";
+  ".btn, .seg, .nav-pills, .site-nav, .tools, .chip, .site-account, .toggle-word, .theme-card, .board-kinds, .board-languages, .race-options";
 
 let started = false;
 

@@ -62,6 +62,8 @@ if (location.search) history.replaceState(null, "", location.pathname);
 
 const root = document.documentElement;
 const { soft: springSoft } = applySpringTokens(root);
+// asking the system for less transparency draws every control flat, whatever the glass setting says
+const lessTransparency = window.matchMedia("(prefers-reduced-transparency: reduce)");
 const store = new ProfileStore();
 store.watchVisibility();
 const sound = new Sound();
@@ -145,7 +147,7 @@ function applySettings(): void {
   root.dataset.layout = settings.layout;
   root.dataset.font = settings.font;
   root.dataset.caret = settings.caret;
-  root.dataset.glass = settings.glass ? "on" : "off";
+  root.dataset.glass = settings.glass && !lessTransparency.matches ? "on" : "off";
   sound.enabled = settings.sound;
   sound.setVolume(settings.volume);
   void sound.use(settings.soundPack);

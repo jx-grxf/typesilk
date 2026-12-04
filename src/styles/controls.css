@@ -169,8 +169,10 @@
 }
 
 /*
- * Segment: options on a track, with a filled thumb that slides to the chosen one on
- * --spring-snappy. The thumb is measured from the buttons, so it also follows a wrapped row.
+ * Segment: options on a track, with a filled thumb that slides to the chosen one. Its two edges
+ * ride their own springs (ui.ts), so it stretches toward where it is going and settles round.
+ * The thumb is measured from the buttons, so it also follows a wrapped row. As glass it carries a
+ * magnified copy of the labels (.seg-lens) and can be dragged along the track.
  */
 .seg {
   position: relative;
@@ -205,6 +207,7 @@
 }
 .seg button.on {
   color: var(--ink);
+  touch-action: pan-y;
 }
 .seg button:disabled {
   color: var(--dim);
@@ -222,14 +225,27 @@
   box-shadow: inset 0 0 0 1px var(--control-line);
   opacity: 0;
   pointer-events: none;
-  transition:
-    translate var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
-    width var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
-    height var(--spring-snappy-ms, 400ms) var(--spring-snappy, ease),
-    opacity var(--fast) ease;
+  transition: opacity var(--fast) ease;
 }
 .seg-thumb.on {
   opacity: 1;
+}
+/* the labels again, inside the thumb, placed over the real ones and magnified around its middle */
+.seg-lens {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--ink);
+  pointer-events: none;
+}
+.seg-lens > span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* a setting that is on or off: an outlined pill whose dot fills with the accent when on */
@@ -273,10 +289,4 @@
 .toggle-word[aria-pressed="true"]::before {
   background: var(--accent);
   border-color: var(--accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .seg-thumb {
-    transition: opacity var(--fast) ease;
-  }
 }
