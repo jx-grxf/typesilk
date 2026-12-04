@@ -44,6 +44,27 @@ test("the themes are cards, and a locked one says which level opens it", async (
   await expect(cards.filter({ hasText: "klein" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("stacked settings segments stay on one clean pill row", async ({ page }) => {
+  await openApp(page);
+  await page.locator("#open-settings").click();
+  const rows = await page.locator("#panel .row.stacked .seg").evaluateAll((segs) =>
+    segs.map((seg) => {
+      const buttons = [...seg.querySelectorAll<HTMLButtonElement>(":scope > button")];
+      const tops = new Set(buttons.map((b) => b.offsetTop));
+      return {
+        count: buttons.length,
+        lines: tops.size,
+        overflow: seg.scrollWidth > seg.clientWidth + 1,
+      };
+    }),
+  );
+  expect(rows.length).toBeGreaterThanOrEqual(2);
+  for (const row of rows) {
+    expect(row.lines).toBe(1);
+    expect(row.overflow).toBe(false);
+  }
+});
+
 test("the palette is a combobox that points at the chosen row", async ({ page }) => {
   await openApp(page);
   await page.keyboard.press("ControlOrMeta+k");
