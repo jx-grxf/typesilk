@@ -43,6 +43,8 @@ export function normalizeGhost(value: unknown): GhostMode {
 
 export type Settings = {
   mode: Mode;
+  /** Where "type" in the nav goes back to from the daily. */
+  lastMode: (typeof MODES)[number];
   time: number;
   count: number;
   quoteLength: QuoteLength;
@@ -74,6 +76,7 @@ export type Settings = {
 
 export const DEFAULTS: Settings = {
   mode: "time",
+  lastMode: "time",
   time: 30,
   count: 50,
   quoteLength: "all",
@@ -107,6 +110,7 @@ export function loadSettings(): Settings {
     const stored = { ...DEFAULTS, ...raw } as Settings;
     if (!THEMES.includes(stored.theme)) stored.theme = DEFAULTS.theme;
     if (!MODES.includes(stored.mode as (typeof MODES)[number]) && stored.mode !== "daily") stored.mode = DEFAULTS.mode;
+    if (!MODES.includes(stored.lastMode)) stored.lastMode = DEFAULTS.lastMode;
     if (!(GOALS as readonly number[]).includes(stored.dailyGoal)) stored.dailyGoal = DEFAULTS.dailyGoal;
     if (!WORD_LIST_SIZES.includes(stored.wordList)) stored.wordList = DEFAULTS.wordList;
     if (!SOUND_PACKS.includes(stored.soundPack)) stored.soundPack = DEFAULTS.soundPack;

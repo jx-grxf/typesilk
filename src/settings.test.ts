@@ -40,6 +40,15 @@ describe("settings migrations", () => {
     expect(third.soundPack).toBe(DEFAULTS.soundPack);
   });
 
+  it("keeps the mode from before the daily, and never the daily itself", () => {
+    stubStorage({ [SETTINGS_KEY]: JSON.stringify({ mode: "daily", lastMode: "words" }) });
+    expect(loadSettings().lastMode).toBe("words");
+    stubStorage({ [SETTINGS_KEY]: JSON.stringify({ mode: "daily", lastMode: "daily" }) });
+    expect(loadSettings().lastMode).toBe(DEFAULTS.lastMode);
+    stubStorage({ [SETTINGS_KEY]: JSON.stringify({ mode: "daily" }) });
+    expect(loadSettings().lastMode).toBe(DEFAULTS.lastMode);
+  });
+
   it("exposes thock and silk in SOUND_PACKS", () => {
     expect(SOUND_PACKS).toContain("thock");
     expect(SOUND_PACKS).toContain("silk");

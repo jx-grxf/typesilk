@@ -260,6 +260,18 @@ test("the daily page switches to the all-time board and keeps the setup in the a
   expect(errors).toEqual([]);
 });
 
+test("type in the nav leaves the daily for the mode from before it", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page, { mode: "words", count: 25 });
+  await page.locator("#daily-link").click();
+  await expect(page.locator("#daily-link")).toHaveAttribute("aria-current", "page");
+  await page.locator("#type-link").click();
+  await expect(page.locator("#type-link")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#daily-link")).toHaveAttribute("aria-current", "false");
+  await expect(page.locator("#hud")).toHaveText("0/25");
+  expect(errors).toEqual([]);
+});
+
 test("a ranked setup still runs offline, without a ticket", async ({ page }) => {
   const errors = watchErrors(page);
   await page.addInitScript(() => {
