@@ -3,7 +3,18 @@ import { openDeleteAccount, openNames, openSignIn, signOutNow, togglePublicProfi
 import { dailyNumber } from "./daily";
 import type { Command } from "./palette";
 import { QUOTE_LENGTHS } from "./quotes";
-import { CARET_MOTIONS, CARETS, FONTS, GOALS, LAYOUTS, MODES, type Settings, THEMES, themeLevel } from "./settings";
+import {
+  CARET_MOTIONS,
+  CARETS,
+  FONTS,
+  GHOST_MODES,
+  GOALS,
+  LAYOUTS,
+  MODES,
+  type Settings,
+  THEMES,
+  themeLevel,
+} from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { availableSizes, LANGUAGES, type Language } from "./words";
 
@@ -115,7 +126,7 @@ export function commands(ctx: CommandContext): Command[] {
   toggle("live stats", "liveStats");
   toggle("letter motion", "letterFx");
   toggle("flow line", "flowLine");
-  toggle("ghost", "ghost");
+  pick("ghost", "ghost", GHOST_MODES, (v) => (v === "off" ? "off" : v === "pb" ? "personal best" : `${v} wpm`));
   toggle("sound", "sound");
   for (const pack of SOUND_PACKS) {
     list.push({

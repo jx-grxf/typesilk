@@ -140,6 +140,28 @@ test("liquid glass is on by default and turns off in the settings", async ({ pag
   expect(errors).toEqual([]);
 });
 
+test("pace ghost targets and procedural sound packs work end-to-end", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page, { ghost: false, customText: "hello world today" });
+
+  await page.locator("#open-settings").click();
+  const ghostRow = page.locator("#panel .row", { hasText: "Ghost" });
+  await expect(ghostRow.getByRole("button", { name: "off" })).toHaveAttribute("aria-pressed", "true");
+  await ghostRow.getByRole("button", { name: "90 wpm" }).click();
+
+  const packRow = page.locator("#panel .row", { hasText: "Pack" });
+  await packRow.getByRole("button", { name: "silk" }).click();
+  await page.keyboard.press("Escape");
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}"));
+  expect(stored.ghost).toBe("90");
+  expect(stored.soundPack).toBe("silk");
+
+  await page.keyboard.type("hello ", { delay: 30 });
+  await expect(page.locator("#ghost")).toHaveClass(/on/);
+  expect(errors).toEqual([]);
+});
+
 test("the subpages read the glass setting before their first paint", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ glass: false })));
   await page.goto("/daily");

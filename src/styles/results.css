@@ -38,6 +38,11 @@ body.show-results #results {
   gap: 40px;
 }
 
+.headline {
+  position: relative;
+  overflow: hidden;
+}
+
 .eyebrow {
   color: var(--muted);
   font-size: var(--text-label);
@@ -45,6 +50,7 @@ body.show-results #results {
 }
 
 .hero {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
@@ -60,6 +66,13 @@ body.show-results #results {
 
 .hero.best .hero-number {
   color: var(--accent);
+}
+.pb-shimmer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .hero-unit {
   display: flex;
@@ -105,8 +118,34 @@ body.show-results #results {
   font-variant-numeric: lining-nums tabular-nums;
 }
 .best-tag.best {
+  position: relative;
+  overflow: hidden;
   border-color: var(--accent);
   color: var(--accent);
+}
+.best-tag.best::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--accent) 20%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  animation: silk-sheen 950ms var(--ease-out) 420ms 1 both;
+  pointer-events: none;
+}
+@keyframes silk-sheen {
+  to {
+    transform: translateX(110%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .best-tag.best::after {
+    display: none;
+  }
 }
 .best-tag.best b {
   color: var(--accent);
@@ -143,6 +182,22 @@ body.show-results #results {
 }
 .percentile-slot .stat-value {
   color: var(--accent);
+}
+.run-insight {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-style: italic;
+  line-height: 1.4;
+}
+.run-insight code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  font-style: normal;
+  color: var(--ink);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--control);
 }
 
 .coach {

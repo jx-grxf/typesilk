@@ -1,5 +1,5 @@
 import { prefersReducedMotion } from "./dom";
-import { GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
+import { GHOST_MODES, GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { WORD_LIST_SIZES } from "./words";
 
@@ -288,16 +288,31 @@ export function buildPanel(
     group("Motion"),
     onOff("Letter motion", "letters press in, mistakes shake", "letterFx"),
     onOff("Flow line", "grows while your rhythm holds", "flowLine"),
-    onOff("Ghost", "race the caret of your best run", "ghost"),
+    stacked(
+      row(
+        "Ghost",
+        "race your personal best or a steady wpm pace",
+        seg(
+          GHOST_MODES.map((value) => ({
+            label: value === "off" || value === "pb" ? value : `${value} wpm`,
+            value,
+          })),
+          s.ghost,
+          (ghost) => change({ ghost }),
+        ),
+      ),
+    ),
     group("Sound"),
-    onOff("Keyboard sound", "recorded keystrokes", "sound"),
-    row(
-      "Pack",
-      "recorded on three keyboards and a typewriter",
-      seg(
-        SOUND_PACKS.map((value) => ({ label: value, value })),
-        s.soundPack,
-        (soundPack) => change({ soundPack }),
+    onOff("Keyboard sound", "tactile keystrokes and soft error thud", "sound"),
+    stacked(
+      row(
+        "Pack",
+        "recorded keyboards plus warm procedural thock and silk",
+        seg(
+          SOUND_PACKS.map((value) => ({ label: value, value })),
+          s.soundPack,
+          (soundPack) => change({ soundPack }),
+        ),
       ),
     ),
     row("Volume", "", volume),

@@ -1,4 +1,11 @@
-import { awaitRankedTicket, prepareTicket, type RankedAttempt, rankRun, takeRankedAttempt } from "./account";
+import {
+  awaitRankedTicket,
+  prepareRankedTicket,
+  prepareTicket,
+  type RankedAttempt,
+  rankRun,
+  takeRankedAttempt,
+} from "./account";
 import { showDailyRank } from "./account-view";
 import { dailyNumber, dailyWords } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
@@ -16,12 +23,13 @@ import { renderResults, showPercentile } from "./results";
 import { recordKey, type Settings } from "./settings";
 import type { Sound } from "./sound";
 import { Stage } from "./stage";
-import { recordKey as recordKeyStat, recordPair, trend, weakKeys, weakPairs } from "./training";
+import { type KeyStats, recordKey as recordKeyStat, recordPair, trend, weakKeys, weakPairs } from "./training";
 import { createTrainingSource, createWordSource, loadWords } from "./words";
 
 const CHUNK = 50;
 const RANKED_WAIT_MS = 600;
-const REFILL_AT = 30;
+const REFILL_AT = 40;
+const SYNC_REFILL_FLOOR = 10;
 const PROGRESS_RUNS = 40;
 const FALLBACK_TEXT = "Paste anything you like to practise here, a letter, notes or a page from a book.";
 const FONT_FAMILIES: Record<Settings["font"], string> = {
@@ -59,8 +67,11 @@ export class TypingSession {
   private gaps: number[] = [];
   private samples: number[] = [];
   private backspaces = 0;
+  private runPairs: KeyStats = {};
   private trainingKeys: string[] = [];
   private ghostSeries: number[] | null = null;
+  private ghostTargetWpm: number | null = null;
+  private currentBestWpm: number | null = null;
   private hudText = "";
   private liveText = "";
   private fixedLength = 0;
@@ -68,6 +79,9 @@ export class TypingSession {
   /** The board this test counts on, and the ticket's words it was given, if any. */
   private ranked: { setup: RankedSetup; attempt: RankedAttempt | null } | null = null;
   private finishedRuns = 0;
+  private testGen = 0;
+  private refillScheduled = false;
+  private loadedFonts = new Set<string>();
   private rafId = 0;
   private lastFrame = 0;
 
@@ -112,24 +126,83 @@ export class TypingSession {
     return this.resultShortcuts.pass(now);
   }
 
-  // a single rAF that sleeps as soon as nothing is moving
-  kick(): void {
-    if (this.rafId !== 0) return;
-    this.lastFrame = performance.now() - 8;
+  // a single rAF that sleeps as soon as nothing is moving; immediate mode renders on the keypress frame itself
+  kick(immediate = false): void {
+    if (this.rafId !== 0) {
+      if (immediate && this.stage.instantMotion) this.stage.renderNow(this.flow.value);
+      return;
+    }
+    const now = performance.now();
+    if (immediate) {
+      const dt = this.stage.instantMotion ? 0 : 1 / 240;
+      if (dt > 0) this.flow.update(dt);
+      const moving = this.stage.update(dt, this.flow.value);
+      this.lastFrame = now;
+      if (this.state === "running" || moving || !this.flow.settled) {
+        this.rafId = requestAnimationFrame(this.frame);
+      }
+      return;
+    }
+    this.lastFrame = now - 8;
     this.rafId = requestAnimationFrame(this.frame);
   }
 
   private frame = (now: number): void => {
     this.rafId = 0;
-    const dt = Math.min((now - this.lastFrame) / 1000, 1 / 30);
+    const dt = Math.max(0, Math.min((now - this.lastFrame) / 1000, 1 / 30));
     this.lastFrame = now;
     this.flow.update(dt);
     const moving = this.stage.update(dt, this.flow.value);
-    if (this.state === "running") this.tick(performance.now());
+    if (this.state === "running") this.tick(now);
     if (this.state === "running" || moving || !this.flow.settled) this.rafId = requestAnimationFrame(this.frame);
   };
 
+  /** Warms the next ranked ticket in the background so Tab restarts don't wait on the network. */
+  prefetchRanked(): void {
+    const setup = rankedSetup(this.settings);
+    if (setup) void prepareRankedTicket(setup);
+  }
+
+  /** Applies the active ghost setting (PB replay, steady WPM pace, or off) and PB-pace baseline. */
+  syncGhost(): void {
+    const { settings } = this;
+    const best = this.store.profile.bests[recordKey(settings)];
+    this.currentBestWpm =
+      settings.mode !== "zen" && settings.mode !== "custom" && settings.mode !== "daily" ? (best?.wpm ?? null) : null;
+    if (prefersReducedMotion || settings.mode === "zen" || settings.ghost === "off") {
+      this.ghostSeries = null;
+      this.ghostTargetWpm = null;
+    } else if (settings.ghost === "pb") {
+      this.ghostSeries = best?.series ?? null;
+      this.ghostTargetWpm = null;
+    } else {
+      this.ghostSeries = null;
+      this.ghostTargetWpm = Number(settings.ghost);
+    }
+    this.stage.ghostVisible = this.ghostSeries !== null || this.ghostTargetWpm !== null;
+    if (!this.stage.ghostVisible) this.stage.hideGhost();
+  }
+
+  private scheduleRefill(): void {
+    if (this.refillScheduled) return;
+    this.refillScheduled = true;
+    const gen = this.testGen;
+    // append and measure after this keystroke's frame paints so Space never triggers a layout spike
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        this.refillScheduled = false;
+        if (gen !== this.testGen || this.state !== "running" || this.fixedLength !== 0) return;
+        if (this.engine.words.length - this.engine.wordIndex >= REFILL_AT) return;
+        const words = this.nextWords(CHUNK);
+        this.engine.extend(words);
+        this.stage.append(words);
+      }, 0);
+    });
+  }
+
   newTest(): void {
+    this.testGen++;
+    this.refillScheduled = false;
     const { settings } = this;
     const mode = settings.mode;
     this.trainingKeys =
@@ -174,11 +247,10 @@ export class TypingSession {
     if (mode === "daily") prepareTicket(dailyNumber(), settings.language);
     this.samples = [];
     this.backspaces = 0;
+    this.runPairs = {};
     this.flow.reset();
     this.stage.reset(this.engine.words);
-    this.ghostSeries =
-      settings.ghost && !prefersReducedMotion ? (this.store.profile.bests[recordKey(settings)]?.series ?? null) : null;
-    this.stage.ghostVisible = this.ghostSeries !== null;
+    this.syncGhost();
     document.body.classList.remove("focus", "show-results", "running");
     this.state = "idle";
     this.renderIdleNote();
@@ -191,14 +263,16 @@ export class TypingSession {
   async fontsReady(): Promise<void> {
     const family = FONT_FAMILIES[this.settings.font];
     const setup = rankedSetup(this.settings);
+    const needsFont = !this.loadedFonts.has(family);
     await Promise.all([
       // the words come from the ticket, so it gets a moment to arrive; a slow server only costs the ranking
       setup ? awaitRankedTicket(setup, RANKED_WAIT_MS) : undefined,
-      document.fonts.load(`400 64px "${family}"`),
-      document.fonts.load(`italic 400 64px "${family}"`),
+      needsFont ? document.fonts.load(`400 64px "${family}"`) : undefined,
+      needsFont ? document.fonts.load(`italic 400 64px "${family}"`) : undefined,
       // the daily draws from the 1k list, and everyone has to get the same words
       loadWords(this.settings.language, this.settings.mode === "daily" ? "1k" : this.settings.wordList),
     ]);
+    this.loadedFonts.add(family);
   }
 
   async restart(): Promise<void> {
@@ -207,9 +281,9 @@ export class TypingSession {
     const fromResults = this.state === "done";
     this.state = "busy";
     const fonts = this.fontsReady();
-    if (!fromResults) {
+    if (!fromResults && !prefersReducedMotion) {
       await this.typingEl.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 70,
+        duration: 55,
         easing: "ease-in",
         fill: "forwards",
       }).finished;
@@ -221,13 +295,15 @@ export class TypingSession {
     }
     this.newTest();
     for (const animation of this.typingEl.getAnimations()) animation.cancel();
-    this.typingEl.animate(
-      [
-        { opacity: 0, transform: "translateX(0.6rem)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: this.spring.duration, easing: this.spring.easing },
-    );
+    if (!prefersReducedMotion) {
+      this.typingEl.animate(
+        [
+          { opacity: 0, transform: "translateX(0.6rem)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: this.spring.duration, easing: this.spring.easing },
+      );
+    }
   }
 
   /** Puts the caret and every word back where the current layout wants them. */
@@ -264,13 +340,26 @@ export class TypingSession {
       const from = whole === 0 ? 0 : (ghost[whole - 1] ?? ghost[ghost.length - 1] ?? 0);
       const to = ghost[whole] ?? from;
       this.stage.setGhost(from + (to - from) * (seconds - whole));
+    } else if (this.ghostTargetWpm !== null) {
+      this.stage.setGhost((this.ghostTargetWpm * 5 * ms) / 60000);
     }
-    this.renderHud();
+    if (this.currentBestWpm !== null && ms >= 3000) {
+      const inFinalStretch =
+        this.settings.mode === "time"
+          ? ms >= this.settings.time * 600
+          : this.fixedLength > 0
+            ? this.engine.wordIndex / this.fixedLength >= 0.6
+            : ms >= 15000;
+      this.stage.setPbPace(inFinalStretch && wpm(this.engine.correctChars, ms) > this.currentBestWpm);
+    } else {
+      this.stage.setPbPace(false);
+    }
+    this.renderHud(now);
   }
 
-  renderHud(): void {
+  renderHud(now = performance.now()): void {
     const { settings, engine } = this;
-    const ms = this.state === "running" ? this.elapsed(performance.now()) : 0;
+    const ms = this.state === "running" ? this.elapsed(now) : 0;
     let text: string;
     if (settings.mode === "time") text = String(Math.max(0, Math.ceil(settings.time - ms / 1000)));
     else if (this.fixedLength === 0) text = `${Math.floor(ms / 1000)}s`;
@@ -321,6 +410,7 @@ export class TypingSession {
     this.resultShortcuts.close(performance.now());
     document.body.classList.remove("focus", "pointer-awake", "running");
     this.stage.hideGhost();
+    this.stage.setPbPace(false);
     const { settings, engine } = this;
     const profile = this.store.profile;
     const rateMs = Math.max(durationMs, MIN_RATE_MS);
@@ -367,6 +457,8 @@ export class TypingSession {
             rate,
           )
         : null;
+    // warm the next ticket right after the run finishes so pressing Tab starts immediately
+    this.prefetchRanked();
 
     // the timer above the text grows into the big number on the results page
     void withTransition(() => {
@@ -395,6 +487,8 @@ export class TypingSession {
         setup: daily === null ? setupName(key) : `daily #${daily} · ${settings.language}`,
         badges: outcome.badges,
         daily: outcome.daily,
+        runPairs: this.runPairs,
+        backspaces: this.backspaces,
         replay:
           settings.mode === "zen"
             ? null
@@ -439,7 +533,7 @@ export class TypingSession {
       engine.input.length > 0 && engine.input === engine.word.slice(0, engine.input.length)
         ? engine.word[engine.input.length - 1]
         : undefined;
-    const gap = this.lastKeyAt > 0 ? now - this.lastKeyAt : null;
+    const gap = this.lastKeyAt > 0 ? Math.max(0, now - this.lastKeyAt) : null;
     this.lastKeyAt = now;
     if (gap !== null) this.gaps.push(gap);
     this.recorder.record(ch, now);
@@ -447,10 +541,12 @@ export class TypingSession {
     if (result.kind !== "char") return;
 
     if (expected !== undefined) recordKeyStat(this.store.profile.keys, expected, result.correct, gap);
-    if (expected !== undefined && previous !== undefined)
+    if (expected !== undefined && previous !== undefined) {
       recordPair(this.store.profile.pairs, previous, expected, result.correct, gap);
+      recordPair(this.runPairs, previous, expected, result.correct, gap);
+    }
     this.flow.key(now, result.correct, engine.streak);
-    this.sound.key(code);
+    this.sound.key(code, { wrong: !result.correct, streak: engine.streak });
     stage.press(!result.correct);
 
     if (engine.free) stage.addTyped(result.wordIndex, ch);
@@ -470,7 +566,7 @@ export class TypingSession {
       this.finish(this.elapsed(now));
       return;
     }
-    this.kick();
+    this.kick(true);
   }
 
   typeSpace(code: string, now: number): void {
@@ -482,7 +578,7 @@ export class TypingSession {
     if (result.kind !== "commit") return;
 
     this.flow.key(now, result.perfect, engine.streak);
-    this.sound.key(code);
+    this.sound.key(code, { streak: engine.streak });
     stage.press(!result.perfect);
     stage.wordDone(result.wordIndex, result.perfect, result.typedLength);
     if (!result.perfect && this.settings.mode === "perfect") {
@@ -497,13 +593,17 @@ export class TypingSession {
     if (engine.free) {
       stage.append([""]);
     } else if (this.fixedLength === 0 && engine.words.length - engine.wordIndex < REFILL_AT) {
-      const words = this.nextWords(CHUNK);
-      engine.extend(words);
-      stage.append(words);
+      if (engine.words.length - engine.wordIndex < SYNC_REFILL_FLOOR) {
+        const words = this.nextWords(CHUNK);
+        engine.extend(words);
+        stage.append(words);
+      } else {
+        this.scheduleRefill();
+      }
     }
     stage.setActive(engine.wordIndex);
     stage.caretTo(engine.wordIndex, 0);
-    this.kick();
+    this.kick(true);
   }
 
   typeBackspace(whole: boolean, code: string, now: number): void {
@@ -514,7 +614,7 @@ export class TypingSession {
     const result = engine.backspace(whole);
     if (result.kind === "ignored") return;
     this.backspaces++;
-    this.sound.key(code);
+    this.sound.key(code, { backspace: true });
     stage.press(false);
     const wordLength = engine.word.length;
 
@@ -531,6 +631,6 @@ export class TypingSession {
       stage.setActive(result.wordIndex);
     }
     stage.caretTo(engine.wordIndex, engine.input.length);
-    this.kick();
+    this.kick(true);
   }
 }

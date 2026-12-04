@@ -25,6 +25,20 @@ export const CARETS = ["line", "block", "underline"] as const;
 export type CaretStyle = (typeof CARETS)[number];
 export const CARET_MOTIONS = ["off", "snappy", "smooth"] as const;
 export type CaretMotion = (typeof CARET_MOTIONS)[number];
+export const GHOST_MODES = ["off", "pb", "60", "90", "120"] as const;
+export type GhostMode = (typeof GHOST_MODES)[number];
+
+/** Backwards-compatible migration from the older boolean ghost flag to selectable pace targets. */
+export function normalizeGhost(value: unknown): GhostMode {
+  if (value === true) return "pb";
+  if (value === false) return "off";
+  if (typeof value === "number") {
+    const asString = String(value) as GhostMode;
+    if (GHOST_MODES.includes(asString)) return asString;
+  }
+  if (typeof value === "string" && GHOST_MODES.includes(value as GhostMode)) return value as GhostMode;
+  return DEFAULTS.ghost;
+}
 
 export type Settings = {
   mode: Mode;
@@ -51,7 +65,7 @@ export type Settings = {
   glass: boolean;
   letterFx: boolean;
   flowLine: boolean;
-  ghost: boolean;
+  ghost: GhostMode;
   sound: boolean;
   soundPack: SoundPack;
   volume: number;
@@ -80,7 +94,7 @@ export const DEFAULTS: Settings = {
   glass: true,
   letterFx: true,
   flowLine: true,
-  ghost: true,
+  ghost: "pb",
   sound: true,
   soundPack: "crisp",
   volume: 0.5,
@@ -88,7 +102,8 @@ export const DEFAULTS: Settings = {
 
 export function loadSettings(): Settings {
   try {
-    const stored = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") } as Settings;
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    const stored = { ...DEFAULTS, ...raw } as Settings;
     if (!THEMES.includes(stored.theme)) stored.theme = DEFAULTS.theme;
     if (!MODES.includes(stored.mode as (typeof MODES)[number]) && stored.mode !== "daily") stored.mode = DEFAULTS.mode;
     if (!(GOALS as readonly number[]).includes(stored.dailyGoal)) stored.dailyGoal = DEFAULTS.dailyGoal;
@@ -99,6 +114,7 @@ export function loadSettings(): Settings {
     if (!FONTS.includes(stored.font)) stored.font = DEFAULTS.font;
     if (!CARETS.includes(stored.caret)) stored.caret = DEFAULTS.caret;
     if (!CARET_MOTIONS.includes(stored.caretMotion)) stored.caretMotion = DEFAULTS.caretMotion;
+    stored.ghost = normalizeGhost(raw.ghost);
     return stored;
   } catch {
     return { ...DEFAULTS };

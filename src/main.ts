@@ -65,6 +65,7 @@ const { soft: springSoft } = applySpringTokens(root);
 const store = new ProfileStore();
 store.watchVisibility();
 const sound = new Sound();
+sound.warmUp();
 const panelEl = $("panel");
 
 let segments: Segment[] = [];
@@ -168,8 +169,11 @@ function change(patch: Partial<Settings>): void {
   if ("soundPack" in patch) void sound.use(settings.soundPack).then(() => sound.preview());
   renderTopBar(store.profile, settings);
   if ("theme" in patch) quickTools?.sync();
-  if (TEST_KEYS.some((key) => key in patch)) void session.restart();
-  else if ("caret" in patch) session.redrawCaret();
+  if ("ghost" in patch) session.syncGhost();
+  if (TEST_KEYS.some((key) => key in patch)) {
+    session.prefetchRanked();
+    void session.restart();
+  } else if ("caret" in patch) session.redrawCaret();
 }
 
 function buildControls(): void {
@@ -274,6 +278,7 @@ function renderAccountChrome(): void {
   profilePage.refresh();
   renderPublicProfileSlot($("public-profile-slot"));
   if (settings.mode === "daily") prepareTicket(dailyNumber(), settings.language);
+  session.prefetchRanked();
 }
 
 function syncAccount(): void {

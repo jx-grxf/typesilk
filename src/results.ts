@@ -38,11 +38,191 @@ export type ResultData = {
   badges: Badge[];
   /** The text and every key of the run; null in zen, where there is no text to replay against. */
   replay: { words: string[]; log: RunLog } | null;
+  /** Per-run bigram timings/misses and backspace count, used for the one-line run insight. */
+  runPairs?: KeyStats;
+  backspaces?: number;
   /** Where the run stands among everyone's in the same setup, when the server knows. */
   percentile?: Percentile | null;
 };
 
 export type Percentile = { topPercent: number; total: number; boardRank?: number | null };
+
+export type RunInsightInput = {
+  accuracy: number;
+  consistency: number;
+  seconds: number;
+  series: number[];
+  backspaces: number;
+  isBest: boolean;
+  failed: boolean;
+  runPairs?: KeyStats;
+};
+
+export type InsightClause = { text: string; highlight?: string };
+
+/** Derives a brief, measured one-liner from this run's own rhythm and letter pairs. */
+export function buildRunInsight(input: RunInsightInput): InsightClause[] | null {
+  const { accuracy, consistency, seconds, series, backspaces, isBest, failed, runPairs } = input;
+  const pairEntries = runPairs ? Object.entries(runPairs) : [];
+
+  const worstPair = pairEntries
+    .filter(([, s]) => s.misses >= 2 || (s.misses >= 1 && (failed || accuracy < 99)))
+    .sort((a, b) => {
+      if (b[1].misses !== a[1].misses) return b[1].misses - a[1].misses;
+      const rateA = a[1].misses / Math.max(1, a[1].hits + a[1].misses);
+      const rateB = b[1].misses / Math.max(1, b[1].hits + b[1].misses);
+      return rateB - rateA;
+    })[0]?.[0];
+
+  if (failed) {
+    if (worstPair) return [{ text: "tripped on ", highlight: worstPair }];
+    if (consistency > 0 && consistency < 68) return [{ text: "rushed the cadence" }];
+    return null;
+  }
+
+  let rhythm: string | null = null;
+  if (isBest && accuracy >= 99.95 && backspaces === 0) {
+    rhythm = "cleanest best yet";
+  } else if (accuracy >= 99.95 && backspaces === 0 && seconds >= 5) {
+    rhythm = "untouched";
+  } else if (series.length >= 4) {
+    const mid = Math.floor(series.length / 2);
+    const first = series.slice(0, mid);
+    const second = series.slice(series.length - mid);
+    const avg = (list: number[]) => list.reduce((sum, v) => sum + v, 0) / list.length;
+    const delta = avg(second) - avg(first);
+    if (delta >= 8) rhythm = "strong finish";
+    else if (delta <= -10) rhythm = "fast start, faded late";
+    else if (consistency >= 88) rhythm = "steady rhythm";
+    else if (consistency >= 78) rhythm = "even cadence";
+    else if (consistency < 62) rhythm = "uneven bursts";
+  } else if (consistency >= 86) {
+    rhythm = "steady rhythm";
+  }
+
+  let detail: InsightClause | null = null;
+  if (worstPair) {
+    detail = { text: "tripped on ", highlight: worstPair };
+  } else {
+    const timedPairs = pairEntries.filter(([, s]) => s.hits >= 2 && s.misses === 0 && s.timed >= 2);
+    if (timedPairs.length >= 3) {
+      const meanGap = timedPairs.reduce((sum, [, s]) => sum + s.time / s.timed, 0) / timedPairs.length;
+      const fastest = timedPairs.map(([pair, s]) => ({ pair, avg: s.time / s.timed })).sort((a, b) => a.avg - b.avg)[0];
+      if (fastest && fastest.avg <= meanGap * 0.85) {
+        detail = { text: "cleanest on ", highlight: fastest.pair };
+      }
+    }
+  }
+
+  if (!detail && rhythm === "untouched") {
+    detail = { text: "zero backspaces" };
+  } else if (!detail && backspaces >= 5) {
+    detail = { text: `${backspaces} corrections` };
+  }
+
+  const clauses: InsightClause[] = [];
+  if (rhythm) clauses.push({ text: rhythm });
+  if (detail) clauses.push(detail);
+  return clauses.length > 0 ? clauses : null;
+}
+
+/** Quiet, theme-tinted silk shimmer motes for a new personal best; cleans itself up once faded. */
+function playBestShimmer(host: HTMLElement): void {
+  if (prefersReducedMotion || typeof HTMLCanvasElement === "undefined") return;
+  const canvas = document.createElement("canvas");
+  canvas.className = "pb-shimmer";
+  canvas.setAttribute("aria-hidden", "true");
+  host.append(canvas);
+
+  let ctx: CanvasRenderingContext2D | null = null;
+  try {
+    ctx = canvas.getContext("2d");
+  } catch {
+    ctx = null;
+  }
+  if (!ctx) {
+    canvas.remove();
+    return;
+  }
+
+  const start = performance.now();
+  const styles = getComputedStyle(host);
+  const accent = styles.getPropertyValue("--accent").trim() || "#ff4f1f";
+  const ink = styles.getPropertyValue("--ink").trim() || "#f3eee3";
+
+  type Mote = {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    r: number;
+    delay: number;
+    life: number;
+    alpha: number;
+    accent: boolean;
+  };
+  let motes: Mote[] = [];
+  let width = 0;
+  let height = 0;
+
+  const init = (): boolean => {
+    const rect = host.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = rect.width;
+    height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    motes = Array.from({ length: 22 }, (_, i) => ({
+      x: width * (0.04 + Math.random() * 0.68),
+      y: height * (0.28 + Math.random() * 0.54),
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(14 + Math.random() * 24),
+      r: 1 + Math.random() * 1.4,
+      delay: i * 16 + Math.random() * 120,
+      life: 1050 + Math.random() * 650,
+      alpha: 0.2 + Math.random() * 0.32,
+      accent: i % 4 !== 0,
+    }));
+    return true;
+  };
+
+  const draw = (now: number): void => {
+    if (!canvas.isConnected) return;
+    if (width === 0 && !init()) {
+      if (now - start < 500) requestAnimationFrame(draw);
+      else canvas.remove();
+      return;
+    }
+    const elapsed = now - start;
+    ctx.clearRect(0, 0, width, height);
+    let alive = false;
+    for (const m of motes) {
+      const age = elapsed - m.delay;
+      if (age < 0) {
+        alive = true;
+        continue;
+      }
+      if (age >= m.life) continue;
+      alive = true;
+      const t = age / m.life;
+      const ease = 1 - (1 - t) ** 2;
+      const fade = Math.sin(Math.PI * Math.min(1, t)) * (1 - t * 0.35);
+      const px = m.x + m.vx * ease * 0.9;
+      const py = m.y + m.vy * ease * 1.1;
+      ctx.globalAlpha = m.alpha * fade;
+      ctx.fillStyle = m.accent ? accent : ink;
+      ctx.beginPath();
+      ctx.arc(px, py, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (alive && elapsed < 2200) requestAnimationFrame(draw);
+    else canvas.remove();
+  };
+  requestAnimationFrame(draw);
+}
 
 function unlocked(badges: Badge[]): HTMLElement {
   const wrap = document.createElement("section");
@@ -376,6 +556,30 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
     stat("consistency", `${Math.round(data.consistency)}%`),
     stat("time", `${Math.round(data.seconds)}s`),
   );
+  const insight = buildRunInsight({
+    accuracy: data.accuracy,
+    consistency: data.consistency,
+    seconds: data.seconds,
+    series: data.series,
+    backspaces: data.backspaces ?? 0,
+    isBest: data.reward.isBest && data.counted,
+    failed: data.failedAt !== null,
+    runPairs: data.runPairs,
+  });
+  if (insight) {
+    const line = document.createElement("p");
+    line.className = "run-insight";
+    insight.forEach((clause, i) => {
+      if (i > 0) line.append(" · ");
+      line.append(clause.text);
+      if (clause.highlight) {
+        const pair = document.createElement("code");
+        pair.textContent = clause.highlight;
+        line.append(pair);
+      }
+    });
+    stats.append(line);
+  }
   top.append(headline, stats);
   showPercentile(stats, data.percentile);
 
@@ -473,4 +677,7 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   });
   root.append(...parts);
   countUp(number, Math.round(data.wpm));
+  if (data.reward.isBest && data.counted && !data.failedAt) {
+    playBestShimmer(headline);
+  }
 }
