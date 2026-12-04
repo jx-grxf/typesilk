@@ -22,12 +22,19 @@ export async function createRace(request: Request, env: Env): Promise<Response> 
   const device = await raceDevice(request);
   const user = env.TICKET_SECRET ? await sessionAccount(request, env) : null;
   if (timedOut(user?.timeout_until) || (await deviceTimedOut(env.DB, device.hash))) return fail("timed_out", 403);
+  const code = await openRoom(env);
+  if (!code) return fail("server_error", 500);
+  return json({ code }, 200, device.fresh ? { "Set-Cookie": deviceCookie(device) } : {});
+}
+
+/** Claims a fresh room and returns its code, or null when three codes in a row were taken. */
+export async function openRoom(env: Env): Promise<string | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = newRaceCode();
     const response = await roomOf(env, code).fetch("https://race/init", { method: "POST", body: code });
-    if (response.ok) return json({ code }, 200, device.fresh ? { "Set-Cookie": deviceCookie(device) } : {});
+    if (response.ok) return code;
   }
-  return fail("server_error", 500);
+  return null;
 }
 
 /**

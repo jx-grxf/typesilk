@@ -13,8 +13,9 @@ Nothing reaches the production D1 or the live worker without his go-ahead.
 | Adding | Exact username, an invite link, a button on `/u/name`, a button after a race. |
 | Username lookup | Exact name only, answers "not found" for a wrong one. No suggestions, so names can't be listed. |
 | Invite link | `typesilk.com/friends/<code>`. A signed-in visitor who confirms becomes a friend at once; sharing the link was the owner's consent. The owner can make a new code, which kills the old one. |
-| Presence | Friends see online, racing or typing. A setting turns it off. Only while typesilk is open; no web push. |
-| Live invites | "race" on a friend opens a room and sends the code. The friend sees a notice in any open typesilk page; it waits while a run is going. |
+| Presence | Friends see online, racing or typing. A setting turns it off. Only while typesilk is open; no web push. A tab in the background still counts as online; offline comes when the last tab closes. |
+| Live invites | "race" on a friend opens a room and sends the code. The friend sees a notice in any open typesilk page; it waits while a run is going. An invite lasts 2 minutes, then the sender sees "no answer" and stays in the room. "race" shows on `/friends` and in "friends online" on `/race`. |
+| Presence off | Whoever turns presence off can't be invited either: no status, no "race" button. A quick answer would give the status away otherwise. |
 | Quick match | Signed-in accounts only. A plain queue per language with an honest waiting state and a cancel. No bots or ghosts. |
 | Friends views | Friends tab on the leaderboard (today's daily and the all-time bests), a race record against each friend, a shared friend streak. Weekly league and activity feed wait. |
 | Where in the UI | A people icon next to the profile chip, with the number of open requests, leads to `/friends`. `/race` gets quick match and "friends online". The nav stays at five entries. |
@@ -63,10 +64,14 @@ gets the same 404.
 
 ## Durable Objects
 
-- `UserHub`, `idFromName(userId)`. Accepts the user's sockets with `state.acceptWebSocket`. On
-  the first socket it loads the friend list and tells each friend's hub "online"; on the last
-  close "offline". Status changes (idle, typing, racing) are sent by the page on change only,
-  never per key. Messages to the page: `presence`, `invite`, `invite-declined`, `requests`.
+- `UserHub`, `idFromName(userId)`. Accepts the user's sockets with `state.acceptWebSocket`. The
+  strongest status of all tabs (racing, typing, online) goes into the D1 table `presence`
+  (migration `0008_presence.sql`); when it changes, the hub tells the hubs of friends who are
+  online, so a first look is one query and not one call per friend. The last close deletes the
+  row; a heartbeat alarm every 10 minutes keeps it fresh, and a row older than 25 minutes counts
+  as offline. Pages send their status on change only, never per key. Messages to the page:
+  `hello`, `presence`, `friends`, `requests`, `invites`, `outgoing` (`src/live-protocol.ts`).
+  Invites go over `POST /api/live/invite`; the answer goes back over the socket.
 - `MatchQueue`, `idFromName(language)`. Each waiting socket carries `{userId, name, wpm,
   joinedAt}` as its attachment. It pairs the closest speeds, widening the allowed gap by 5 wpm
   every 5 s through an alarm, never pairs an account with itself (two tabs), and tells everyone
@@ -74,8 +79,8 @@ gets the same 404.
   starts the countdown as soon as both have joined, and sends both the code.
 - `RaceRoom` gains the players' user ids and usernames, so the results can offer "add friend"
   and a finished race between friends updates `wins`/`losses`.
-- `wrangler.jsonc`: bindings `HUB` and `MATCH`, migration tag `friends` with both as new SQLite
-  classes, `/friends/*` in `run_worker_first`.
+- `wrangler.jsonc`: binding `HUB` with migration tag `user-hubs` (phase 2), `MATCH` with its own
+  tag in phase 3, `/friends/*` in `run_worker_first`.
 
 ## Pages
 

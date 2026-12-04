@@ -15,6 +15,7 @@ import type { SessionUser } from "./auth";
 import { type Env, fail, json } from "./http";
 import { publicStats } from "./public";
 import { parseBody, usernameBody } from "./schemas";
+import { tellHubs } from "./user-hub";
 
 // Friendships are mutual: a request, then an accept. The invite link skips the request, because
 // sharing it was the owner's yes. Lookups take an exact username only, so names can't be listed.
@@ -121,7 +122,8 @@ const requestRow = (db: D1Database, from: string, to: string): Promise<RequestRo
     .first<RequestRow>();
 
 /** Makes two accounts friends and clears whatever requests stood between them. */
-async function befriend(db: D1Database, a: string, b: string): Promise<Response> {
+async function befriend(env: Env, a: string, b: string): Promise<Response> {
+  const db = env.DB;
   const [mine, theirs] = await Promise.all([friendCount(db, a), friendCount(db, b)]);
   if (mine >= MAX_FRIENDS || theirs >= MAX_FRIENDS) return fail("limit", 409);
   const now = Date.now();
@@ -132,6 +134,7 @@ async function befriend(db: D1Database, a: string, b: string): Promise<Response>
       .prepare("DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)")
       .bind(a, b, b, a),
   ]);
+  await tellHubs(env, [a, b], "/refresh");
   return json({ status: "friends" });
 }
 
@@ -152,7 +155,7 @@ export async function requestFriend(request: Request, env: Env, user: SessionUse
     requestRow(db, target.id, user.id),
     requestRow(db, user.id, target.id),
   ]);
-  if (standing(incoming)) return befriend(db, user.id, target.id);
+  if (standing(incoming)) return befriend(env, user.id, target.id);
   const now = Date.now();
   if (outgoing) {
     if (outgoing.declined_at !== null && now - outgoing.declined_at > DECLINE_HOLD_MS) {
@@ -168,6 +171,7 @@ export async function requestFriend(request: Request, env: Env, user: SessionUse
         .bind(user.id, target.id)
         .run();
     }
+    await tellHubs(env, [target.id], "/requests");
     return json({ status: "pending" });
   }
   const [open, friends] = await Promise.all([
@@ -185,6 +189,7 @@ export async function requestFriend(request: Request, env: Env, user: SessionUse
       .prepare("INSERT INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)")
       .bind(user.id, target.id, now),
   ]);
+  await tellHubs(env, [target.id], "/requests");
   return json({ status: "pending" });
 }
 
@@ -194,11 +199,12 @@ export async function answerRequest(env: Env, user: SessionUser, name: string, a
   const from = await personNamed(db, name);
   const row = from ? await requestRow(db, from.id, user.id) : null;
   if (!from || !standing(row)) return fail("not_found", 404);
-  if (accept) return befriend(db, user.id, from.id);
+  if (accept) return befriend(env, user.id, from.id);
   await db
     .prepare("UPDATE friend_requests SET declined_at = ? WHERE from_id = ? AND to_id = ?")
     .bind(Date.now(), from.id, user.id)
     .run();
+  await tellHubs(env, [user.id], "/requests");
   return json({ status: "declined" });
 }
 
@@ -220,6 +226,7 @@ export async function withdrawRequest(env: Env, user: SessionUser, name: string)
         to.id,
       ),
     ]);
+    await tellHubs(env, [to.id], "/requests");
   }
   return json({ status: "none" });
 }
@@ -234,6 +241,7 @@ export async function unfriend(env: Env, user: SessionUser, name: string): Promi
   await env.DB.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)")
     .bind(user.id, other.id, other.id, user.id)
     .run();
+  await tellHubs(env, [user.id, other.id], "/refresh");
   return json({ status: "none", code: await replaceCode(env.DB, user.id) });
 }
 
@@ -274,7 +282,7 @@ export async function joinByCode(env: Env, user: SessionUser, code: string): Pro
   if (!owner) return fail("not_found", 404);
   if (owner.id === user.id) return fail("self", 400);
   if (await areFriends(env.DB, user.id, owner.id)) return json({ status: "friends", username: owner.username });
-  const response = await befriend(env.DB, user.id, owner.id);
+  const response = await befriend(env, user.id, owner.id);
   return response.ok ? json({ status: "friends", username: owner.username }) : response;
 }
 

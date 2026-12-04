@@ -15,6 +15,7 @@ import {
 } from "./friends";
 import { type Env, fail } from "./http";
 import { issueRankedTicket, parseSetup, readLeaderboard, readPercentile, submitRankedRun } from "./leaderboard";
+import { connectLive, inviteFriend, setPresence } from "./live";
 import {
   type AppContext,
   type AppEnv,
@@ -35,6 +36,7 @@ import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
 import { readBadgeRarity, readStats } from "./stats";
 
+export { UserHub } from "./live";
 export { RaceRoom } from "./race";
 
 const url = (c: AppContext): URL => new URL(c.req.url);
@@ -65,6 +67,8 @@ api.all("/me", methodNotAllowed);
 
 api.post("/me/public", signedIn, (c) => setPublicProfile(c.req.raw, c.env, c.var.user));
 api.all("/me/public", methodNotAllowed);
+api.post("/me/presence", signedIn, (c) => setPresence(c.req.raw, c.env, c.var.user));
+api.all("/me/presence", methodNotAllowed);
 
 api.post("/logout", signInEnabled, (c) => logout(c.req.raw, c.env));
 api.all("/logout", methodNotAllowed);
@@ -129,6 +133,11 @@ api.post("/friends/code/:code{[A-Za-z0-9]+}", signedIn, (c) => {
   return code ? joinByCode(c.env, c.var.user, code) : fail("not_found", 404);
 });
 api.delete(`/friends/${NAME}`, signedIn, (c) => unfriend(c.env, c.var.user, c.req.param("name")));
+
+api.get("/live", signedInRead, (c) => connectLive(c.req.raw, c.env, url(c), c.var.user));
+api.all("/live", methodNotAllowed);
+api.post("/live/invite", signedIn, (c) => inviteFriend(c.req.raw, c.env, c.var.user));
+api.all("/live/invite", methodNotAllowed);
 
 api.post("/race", (c) => createRace(c.req.raw, c.env));
 api.get("/race/:code{[A-Za-z0-9]+}", (c) => joinRace(c.req.raw, c.env, url(c), c.req.param("code").toUpperCase()));

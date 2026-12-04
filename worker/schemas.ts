@@ -39,6 +39,9 @@ export const namesBody = z.object({
 /** POST /api/me/public */
 export const publicBody = z.object({ public: z.boolean() });
 
+/** POST /api/me/presence */
+export const presenceBody = z.object({ show: z.boolean() });
+
 /** POST /api/friends/requests. The handler looks the name up, so the length cap is all this checks. */
 export const usernameBody = z.object({ username: z.string().max(40) });
 
