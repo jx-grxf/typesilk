@@ -20,7 +20,7 @@ import { parseBody, usernameBody } from "./schemas";
 // sharing it was the owner's yes. Lookups take an exact username only, so names can't be listed.
 
 type Person = { id: string; username: string; display_name: string | null };
-type RequestRow = { created_at: number; declined_at: number | null };
+type RequestRow = { created_at: number; declined_at: number | null; withdrawn_at: number | null };
 
 const USERNAME = /^[a-z0-9_-]{3,20}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -116,7 +116,7 @@ async function friendCount(db: D1Database, userId: string): Promise<number> {
 
 const requestRow = (db: D1Database, from: string, to: string): Promise<RequestRow | null> =>
   db
-    .prepare("SELECT created_at, declined_at FROM friend_requests WHERE from_id = ? AND to_id = ?")
+    .prepare("SELECT created_at, declined_at, withdrawn_at FROM friend_requests WHERE from_id = ? AND to_id = ?")
     .bind(from, to)
     .first<RequestRow>();
 
@@ -135,7 +135,10 @@ async function befriend(db: D1Database, a: string, b: string): Promise<Response>
   return json({ status: "friends" });
 }
 
-/** POST /api/friends/requests with { username }. Asking someone who already asked you is a yes. */
+// a request still standing is the sender's yes; a declined one is not, however long ago it was sent
+const standing = (row: RequestRow | null): boolean => row !== null && row.declined_at === null;
+
+/** POST /api/friends/requests with { username }. Asking someone whose own request still stands is a yes. */
 export async function requestFriend(request: Request, env: Env, user: SessionUser): Promise<Response> {
   const parsed = await parseBody(request, usernameBody);
   if (!parsed.ok) return parsed.response;
@@ -149,13 +152,20 @@ export async function requestFriend(request: Request, env: Env, user: SessionUse
     requestRow(db, target.id, user.id),
     requestRow(db, user.id, target.id),
   ]);
-  if (incoming) return befriend(db, user.id, target.id);
+  if (standing(incoming)) return befriend(db, user.id, target.id);
   const now = Date.now();
   if (outgoing) {
     if (outgoing.declined_at !== null && now - outgoing.declined_at > DECLINE_HOLD_MS) {
       await db
-        .prepare("UPDATE friend_requests SET created_at = ?, declined_at = NULL WHERE from_id = ? AND to_id = ?")
+        .prepare(
+          "UPDATE friend_requests SET created_at = ?, declined_at = NULL, withdrawn_at = NULL WHERE from_id = ? AND to_id = ?",
+        )
         .bind(now, user.id, target.id)
+        .run();
+    } else if (outgoing.withdrawn_at !== null) {
+      await db
+        .prepare("UPDATE friend_requests SET withdrawn_at = NULL WHERE from_id = ? AND to_id = ?")
+        .bind(user.id, target.id)
         .run();
     }
     return json({ status: "pending" });
@@ -168,10 +178,13 @@ export async function requestFriend(request: Request, env: Env, user: SessionUse
     friendCount(db, user.id),
   ]);
   if ((open?.n ?? 0) >= MAX_OUTGOING_REQUESTS || friends >= MAX_FRIENDS) return fail("limit", 409);
-  await db
-    .prepare("INSERT INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)")
-    .bind(user.id, target.id, now)
-    .run();
+  // the other side's old declined request has done its job once you ask them yourself
+  await db.batch([
+    db.prepare("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?").bind(target.id, user.id),
+    db
+      .prepare("INSERT INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)")
+      .bind(user.id, target.id, now),
+  ]);
   return json({ status: "pending" });
 }
 
@@ -180,7 +193,7 @@ export async function answerRequest(env: Env, user: SessionUser, name: string, a
   const db = env.DB;
   const from = await personNamed(db, name);
   const row = from ? await requestRow(db, from.id, user.id) : null;
-  if (!from || !row) return fail("not_found", 404);
+  if (!from || !standing(row)) return fail("not_found", 404);
   if (accept) return befriend(db, user.id, from.id);
   await db
     .prepare("UPDATE friend_requests SET declined_at = ? WHERE from_id = ? AND to_id = ?")
@@ -189,26 +202,39 @@ export async function answerRequest(env: Env, user: SessionUser, name: string, a
   return json({ status: "declined" });
 }
 
-/** DELETE /api/friends/requests/:username takes back a request you sent. A declined one stays, so it can't be sent again at once. */
+/**
+ * DELETE /api/friends/requests/:username takes back a request you sent. A declined one only leaves
+ * your list and stays behind the scenes, so it can't be sent again at once.
+ */
 export async function withdrawRequest(env: Env, user: SessionUser, name: string): Promise<Response> {
   const to = await personNamed(env.DB, name);
   if (to) {
-    await env.DB.prepare("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ? AND declined_at IS NULL")
-      .bind(user.id, to.id)
-      .run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM friend_requests WHERE from_id = ? AND to_id = ? AND declined_at IS NULL").bind(
+        user.id,
+        to.id,
+      ),
+      env.DB.prepare("UPDATE friend_requests SET withdrawn_at = ? WHERE from_id = ? AND to_id = ?").bind(
+        Date.now(),
+        user.id,
+        to.id,
+      ),
+    ]);
   }
   return json({ status: "none" });
 }
 
-/** DELETE /api/friends/:username ends a friendship for both, record included. */
+/**
+ * DELETE /api/friends/:username ends a friendship for both, record included. Your invite link is
+ * replaced as well: the old one would bring the person you just removed straight back.
+ */
 export async function unfriend(env: Env, user: SessionUser, name: string): Promise<Response> {
   const other = await personNamed(env.DB, name);
-  if (other) {
-    await env.DB.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)")
-      .bind(user.id, other.id, other.id, user.id)
-      .run();
-  }
-  return json({ status: "none" });
+  if (!other || !(await areFriends(env.DB, user.id, other.id))) return json({ status: "none" });
+  await env.DB.prepare("DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)")
+    .bind(user.id, other.id, other.id, user.id)
+    .run();
+  return json({ status: "none", code: await replaceCode(env.DB, user.id) });
 }
 
 /** Gives the account a fresh invite code, which ends the old link. */
@@ -376,7 +402,8 @@ export async function readFriends(env: Env, user: SessionUser, url: URL): Promis
       .prepare(
         `SELECT users.username, users.display_name, friend_requests.created_at
          FROM friend_requests JOIN users ON users.id = friend_requests.to_id
-         WHERE friend_requests.from_id = ? AND users.banned_at IS NULL AND users.username IS NOT NULL
+         WHERE friend_requests.from_id = ? AND friend_requests.withdrawn_at IS NULL
+           AND users.banned_at IS NULL AND users.username IS NOT NULL
          ORDER BY friend_requests.created_at DESC LIMIT ?`,
       )
       .bind(user.id, LIST_REQUESTS)

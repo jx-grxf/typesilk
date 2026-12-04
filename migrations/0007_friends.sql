@@ -11,12 +11,14 @@ CREATE TABLE friends (
 
 CREATE INDEX friends_friend ON friends (friend_id);
 
--- a declined request stays a while, so the sender can't ask again at once and still sees it as pending
+-- a declined request stays a while, so the sender can't ask again at once and still sees it as pending;
+-- it never counts as a yes, and a sender who takes it back only hides it from their own list
 CREATE TABLE friend_requests (
   from_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   to_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
   created_at INTEGER NOT NULL,
   declined_at INTEGER,
+  withdrawn_at INTEGER,
   PRIMARY KEY (from_id, to_id)
 ) STRICT;
 

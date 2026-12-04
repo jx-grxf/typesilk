@@ -105,7 +105,7 @@ function friendRow(friend: Friend): HTMLLIElement {
   const row = el("li");
   const actions = el("span", "friend-actions");
   actions.append(
-    confirmButton("remove", "really?", async (node) => {
+    confirmButton("remove", "really? your link changes too", async (node) => {
       node.disabled = true;
       const result = await removeFriend(friend.username);
       if (!result.ok) {
@@ -113,7 +113,7 @@ function friendRow(friend: Friend): HTMLLIElement {
         say(friendError(result.error));
         return;
       }
-      say(`${nameOf(friend)} is no longer a friend.`);
+      say(`${nameOf(friend)} is no longer a friend. Your link is new, so the old one won't bring them back.`);
       await refresh();
     }),
   );

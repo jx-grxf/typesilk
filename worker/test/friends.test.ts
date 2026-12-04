@@ -80,7 +80,28 @@ describe("friend requests", () => {
     expect((await list("other-token")).incoming).toEqual([]);
     expect((await list("admin-token")).outgoing.map((r) => r.username)).toEqual(["someone"]);
     expect(await (await ask("admin-token", "someone")).json()).toEqual({ status: "pending" });
+    expect((await list("other-token")).incoming).toEqual([]);
+  });
+
+  it("never counts a declined request as a yes", async () => {
+    await ask("admin-token", "someone");
+    await call("/api/friends/requests/owner/decline", "other-token", "POST");
+    expect((await call("/api/friends/requests/owner/accept", "other-token", "POST")).status).toBe(404);
+    // the one who declined asks later: that is a new request the other side still has to accept
+    expect(await (await ask("other-token", "owner")).json()).toEqual({ status: "pending" });
+    expect(friendRows()).toEqual([]);
+    expect((await list("admin-token")).incoming.map((r) => r.username)).toEqual(["someone"]);
+    expect(await (await call("/api/friends/requests/someone/accept", "admin-token", "POST")).json()).toEqual({
+      status: "friends",
+    });
+  });
+
+  it("lets the sender take back a declined request without being able to send it again at once", async () => {
+    await ask("admin-token", "someone");
+    await call("/api/friends/requests/owner/decline", "other-token", "POST");
     await call("/api/friends/requests/someone", "admin-token", "DELETE");
+    expect((await list("admin-token")).outgoing).toEqual([]);
+    await ask("admin-token", "someone");
     expect((await list("admin-token")).outgoing).toHaveLength(1);
     expect((await list("other-token")).incoming).toEqual([]);
   });
@@ -96,11 +117,14 @@ describe("friend requests", () => {
     expect(await errorOf(await ask("admin-token", "someone"))).toBe("username_required");
   });
 
-  it("ends a friendship for both", async () => {
-    await ask("admin-token", "someone");
-    await ask("other-token", "owner");
-    await call("/api/friends/owner", "other-token", "DELETE");
+  it("ends a friendship for both, and the old invite link can't bring them back", async () => {
+    const { code } = await list("other-token");
+    await call(`/api/friends/code/${code}`, "admin-token", "POST");
+    expect(friendRows()).toHaveLength(2);
+    const removed = (await (await call("/api/friends/owner", "other-token", "DELETE")).json()) as { code: string };
     expect(friendRows()).toEqual([]);
+    expect(removed.code).not.toBe(code);
+    expect((await call(`/api/friends/code/${code}`, "admin-token", "POST")).status).toBe(404);
   });
 });
 

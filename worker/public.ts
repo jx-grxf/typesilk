@@ -90,7 +90,7 @@ async function relationTo(db: D1Database, viewer: SessionUser, username: string)
       `SELECT
          EXISTS (SELECT 1 FROM friends WHERE user_id = ?1 AND friend_id = users.id) AS friend,
          EXISTS (SELECT 1 FROM friend_requests WHERE from_id = users.id AND to_id = ?1 AND declined_at IS NULL) AS incoming,
-         EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ?1 AND to_id = users.id) AS outgoing
+         EXISTS (SELECT 1 FROM friend_requests WHERE from_id = ?1 AND to_id = users.id AND withdrawn_at IS NULL) AS outgoing
        FROM users WHERE username = ?2`,
     )
     .bind(viewer.id, username)
