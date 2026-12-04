@@ -273,7 +273,6 @@ async function boot(): Promise<void> {
   segments.forEach((seg) => seg.sync());
   session.newTest();
   if (location.pathname === "/me") profilePage.show(false);
-  document.body.classList.add("ready");
 }
 
 function renderAccountChrome(): void {
@@ -306,7 +305,8 @@ store.onChange(() => {
 onBeforeSignOut(() => store.flush());
 onAccountDeleted(() => store.release());
 
-void boot();
+// a boot that fails part way still shows the page, and the error still reaches the console
+void boot().finally(() => document.body.classList.add("ready"));
 onAccountChange(() => {
   syncAccount();
   renderAccountChrome();

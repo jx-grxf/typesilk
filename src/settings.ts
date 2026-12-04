@@ -1,5 +1,6 @@
 import { QUOTE_LENGTHS, type QuoteLength } from "./quotes";
 import { SOUND_PACKS, type SoundPack } from "./sound";
+import { browserStorage } from "./storage";
 import { SETTINGS_KEY as KEY, THEME_LEVELS, THEMES, type Theme } from "./themes";
 import { effectiveSize, type Language, WORD_LIST_SIZES, type WordListSize } from "./words";
 
@@ -102,7 +103,7 @@ export const DEFAULTS: Settings = {
 
 export function loadSettings(): Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    const raw = JSON.parse(browserStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
     const stored = { ...DEFAULTS, ...raw } as Settings;
     if (!THEMES.includes(stored.theme)) stored.theme = DEFAULTS.theme;
     if (!MODES.includes(stored.mode as (typeof MODES)[number]) && stored.mode !== "daily") stored.mode = DEFAULTS.mode;
@@ -122,7 +123,7 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(settings: Settings): void {
-  localStorage.setItem(KEY, JSON.stringify(settings));
+  browserStorage.setItem(KEY, JSON.stringify(settings));
 }
 
 /** Records are kept per setup, because a 15s sprint and a 60s run aren't comparable. */

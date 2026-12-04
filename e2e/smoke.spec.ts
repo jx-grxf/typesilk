@@ -210,6 +210,27 @@ for (const [path, heading] of pages) {
   });
 }
 
+test("runs without saving when the browser blocks site data", async ({ page }) => {
+  const errors = watchErrors(page);
+  // what Chromium does when site data is blocked, as Opera GX and Brave offer in one click
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Access is denied for this document.", "SecurityError");
+      },
+    });
+  });
+  for (const path of ["/", "/me", "/race"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("body")).toBeVisible();
+  }
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveClass(/ready/);
+  await expect(page.locator("#words")).not.toBeEmpty();
+  expect(errors).toEqual([]);
+});
+
 test("subpages share the nav with the current page marked", async ({ page }) => {
   await page.goto("/daily");
   const nav = page.locator(".site-nav");

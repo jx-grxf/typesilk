@@ -1,20 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULTS, GHOST_MODES, loadSettings, normalizeGhost } from "./settings";
 import { SOUND_PACKS } from "./sound";
+import { browserStorage } from "./storage";
 import { SETTINGS_KEY } from "./themes";
 
 function stubStorage(initial: Record<string, string> = {}) {
-  const map = new Map(Object.entries(initial));
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => map.set(k, v),
-    removeItem: (k: string) => map.delete(k),
-  });
+  browserStorage.clear();
+  for (const [key, value] of Object.entries(initial)) browserStorage.setItem(key, value);
 }
 
 describe("settings migrations", () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    browserStorage.clear();
   });
 
   it("migrates legacy boolean ghost values to pace modes", () => {

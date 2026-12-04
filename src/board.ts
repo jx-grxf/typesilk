@@ -2,6 +2,7 @@ import { avatarNode } from "./avatar";
 import { loadChromeAccount } from "./chrome";
 import { dailyNumber } from "./daily";
 import { RANKED_LENGTHS, type RankedMode, type RankedSetup, rankedSetup } from "./ranked";
+import { browserStorage } from "./storage";
 import { SETTINGS_KEY } from "./themes";
 import { LANGUAGES, type Language } from "./words";
 
@@ -18,7 +19,7 @@ type StoredSettings = { language?: string; mode?: string; time?: number; count?:
 
 function storedSettings(): StoredSettings {
   try {
-    return JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as StoredSettings;
+    return JSON.parse(browserStorage.getItem(SETTINGS_KEY) ?? "{}") as StoredSettings;
   } catch (error) {
     console.warn("settings unreadable", error);
     return {};
