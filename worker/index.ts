@@ -1,9 +1,21 @@
 import { Hono } from "hono";
+import { FRIEND_CODE } from "../src/friends-data";
 import { deleteAccount, logout, readMe, updateNames } from "./account";
 import { handleAuth, type Provider } from "./auth";
 import { isLanguage, issueTicket, readBoard, submitRun } from "./daily";
+import {
+  answerRequest,
+  joinByCode,
+  readCode,
+  readFriends,
+  requestFriend,
+  resetCode,
+  unfriend,
+  withdrawRequest,
+} from "./friends";
 import { type Env, fail } from "./http";
 import { issueRankedTicket, parseSetup, readLeaderboard, readPercentile, submitRankedRun } from "./leaderboard";
+import { connectLive, inviteFriend, setPresence } from "./live";
 import {
   type AppContext,
   type AppEnv,
@@ -14,15 +26,17 @@ import {
   rateLimit,
   rawPath,
   signedIn,
+  signedInRead,
   signInEnabled,
   under,
 } from "./middleware";
-import { publicProfilePage, racePage } from "./pages";
+import { friendsPage, publicProfilePage, racePage } from "./pages";
 import { handleProfile } from "./profile";
 import { readPublicProfile, setPublicProfile } from "./public";
 import { createRace, joinRace } from "./race";
 import { readBadgeRarity, readStats } from "./stats";
 
+export { UserHub } from "./live";
 export { RaceRoom } from "./race";
 
 const url = (c: AppContext): URL => new URL(c.req.url);
@@ -53,6 +67,8 @@ api.all("/me", methodNotAllowed);
 
 api.post("/me/public", signedIn, (c) => setPublicProfile(c.req.raw, c.env, c.var.user));
 api.all("/me/public", methodNotAllowed);
+api.post("/me/presence", signedIn, (c) => setPresence(c.req.raw, c.env, c.var.user));
+api.all("/me/presence", methodNotAllowed);
 
 api.post("/logout", signInEnabled, (c) => logout(c.req.raw, c.env));
 api.all("/logout", methodNotAllowed);
@@ -89,6 +105,40 @@ api.all("/profile", (c) => handleProfile(c.req.raw, c.env, url(c)));
 
 api.get("/u/:name{[A-Za-z0-9_-]+}", (c) => readPublicProfile(c.req.raw, c.env, c.req.param("name")));
 
+const NAME = ":name{[A-Za-z0-9_-]+}";
+const friendCode = (c: AppContext): string | null => {
+  const code = c.req.param("code")?.toUpperCase() ?? "";
+  return FRIEND_CODE.test(code) ? code : null;
+};
+
+api.get("/friends", signedInRead, (c) => readFriends(c.env, c.var.user, url(c)));
+api.all("/friends", methodNotAllowed);
+api.post("/friends/requests", signedIn, (c) => requestFriend(c.req.raw, c.env, c.var.user));
+api.all("/friends/requests", methodNotAllowed);
+api.post(`/friends/requests/${NAME}/accept`, signedIn, (c) =>
+  answerRequest(c.env, c.var.user, c.req.param("name"), true),
+);
+api.post(`/friends/requests/${NAME}/decline`, signedIn, (c) =>
+  answerRequest(c.env, c.var.user, c.req.param("name"), false),
+);
+api.delete(`/friends/requests/${NAME}`, signedIn, (c) => withdrawRequest(c.env, c.var.user, c.req.param("name")));
+api.post("/friends/code", signedIn, (c) => resetCode(c.env, c.var.user));
+api.all("/friends/code", methodNotAllowed);
+api.get("/friends/code/:code{[A-Za-z0-9]+}", (c) => {
+  const code = friendCode(c);
+  return code ? readCode(c.env, code) : fail("not_found", 404);
+});
+api.post("/friends/code/:code{[A-Za-z0-9]+}", signedIn, (c) => {
+  const code = friendCode(c);
+  return code ? joinByCode(c.env, c.var.user, code) : fail("not_found", 404);
+});
+api.delete(`/friends/${NAME}`, signedIn, (c) => unfriend(c.env, c.var.user, c.req.param("name")));
+
+api.get("/live", signedInRead, (c) => connectLive(c.req.raw, c.env, url(c), c.var.user));
+api.all("/live", methodNotAllowed);
+api.post("/live/invite", signedIn, (c) => inviteFriend(c.req.raw, c.env, c.var.user));
+api.all("/live/invite", methodNotAllowed);
+
 api.post("/race", (c) => createRace(c.req.raw, c.env));
 api.get("/race/:code{[A-Za-z0-9]+}", (c) => joinRace(c.req.raw, c.env, url(c), c.req.param("code").toUpperCase()));
 
@@ -110,6 +160,7 @@ app.notFound((c) => c.env.ASSETS.fetch(c.req.raw));
 app.use(adminPageGate);
 app.use(under("/u/", (c) => publicProfilePage(c.req.raw, c.env, url(c))));
 app.use(under("/race/", (c) => racePage(c.req.raw, c.env, url(c))));
+app.use(under("/friends/", (c) => friendsPage(c.req.raw, c.env, url(c))));
 app.use(under("/api/", async (c) => api.fetch(c.req.raw, c.env, executionContext(c))));
 
 export default {

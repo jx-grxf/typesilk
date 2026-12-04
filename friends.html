@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="noir">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Friends | typesilk</title>
+    <meta name="description" content="Add friends on typesilk, see each other's profiles and keep a typing streak together." />
+    <meta name="robots" content="noindex" />
+    <!-- shell:head -->
+    <link rel="stylesheet" href="/src/styles/page.css" />
+    <link rel="stylesheet" href="/src/styles/friends.css" />
+    <script type="module" src="/src/friends-page.ts"></script>
+  </head>
+  <body>
+    <header class="page-head">
+      <a class="logo" href="/">typesilk</a>
+      <!-- shell:nav none -->
+    </header>
+    <main class="page-body friends">
+      <h1>Friends</h1>
+      <p class="lead">Friends see each other's profile and keep a streak going on the days you both type.</p>
+      <p class="friends-status" id="friends-status" role="status">Loading…</p>
+      <div id="friends"></div>
+    </main>
+    <!-- shell:footer en -->
+  </body>
+</html>

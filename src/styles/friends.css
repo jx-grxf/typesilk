@@ -1,0 +1,214 @@
+/* Friends at /friends: an invite, adding by name, requests and the list, split by hairlines like the board. */
+
+.page-body.friends {
+  max-width: 44rem;
+}
+/* one line kept free, so a message appearing or going doesn't move the lists under it */
+.friends-status {
+  min-height: 1lh;
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+.friends-section {
+  margin-top: var(--space-4);
+}
+#friends > .friends-section:first-child {
+  margin-top: var(--space-3);
+}
+.friends-signin .btn {
+  margin-top: var(--space-2);
+}
+.friends-section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-style: italic;
+  font-weight: 300;
+}
+.friends-section h2 small {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.friends-note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* an invite link that was opened: who sent it and the one thing to do */
+.friends-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--hairline);
+}
+.friends-invite .friend-face {
+  width: 56px;
+  height: 56px;
+}
+.friends-invite-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.friends-invite-text b {
+  display: block;
+  font-size: var(--text-title);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.friends-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.friends-add input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  height: calc(var(--tap) + 8px);
+  padding: 0 18px;
+  border: 1px solid var(--control-line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--control);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+  transition:
+    border-color var(--fast) ease,
+    background-color var(--fast) ease;
+}
+.friends-add input::placeholder {
+  color: var(--muted);
+  font-style: italic;
+}
+.friends-add input:focus {
+  outline: none;
+  border-color: var(--ink);
+  background: var(--control-hover);
+}
+.friends-add input:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.friends-add .btn {
+  min-height: calc(var(--tap) + 8px);
+}
+.friends-add-error {
+  margin-top: var(--space-1);
+  color: var(--accent);
+}
+.friends-add-error:empty {
+  display: none;
+}
+
+.friends-link {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: var(--space-3);
+  color: var(--muted);
+}
+.friends-link code {
+  color: var(--ink);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.friend-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.friend-list li {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 64px;
+  padding: 8px 10px;
+  border-bottom: var(--hairline);
+  transition: background-color var(--fast) ease;
+}
+.friend-list li:hover {
+  background: var(--control);
+}
+.friend-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--control-line-strong);
+  border-radius: 50%;
+  color: var(--ink);
+  overflow: hidden;
+}
+.friend-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.friend-who a {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-who a:hover {
+  color: var(--accent);
+}
+.friend-who small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-style: italic;
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-streak svg {
+  width: 11px;
+  height: 13px;
+  margin-right: 1px;
+  fill: var(--accent);
+  vertical-align: -1px;
+}
+.friend-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* "copied" and "selected" don't make the button jump */
+.friends-copy {
+  min-width: 6.5rem;
+}
+
+@media (max-width: 520px) {
+  .friend-list li {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .friend-actions {
+    grid-column: 2;
+  }
+}
+
+/* online: the keyprint's ring lights up and the status leads the line under the name */
+.friend-list li.online .friend-face {
+  border-color: var(--accent);
+}
+.friend-status {
+  color: var(--ink);
+}
+.friend-status:not([hidden])::after {
+  content: " · ";
+  color: var(--muted);
+}

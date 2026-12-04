@@ -1,5 +1,6 @@
+import { currentUser } from "./auth";
 import { clientKey, type Env, fail } from "./http";
-import { cachedPublicProfile } from "./public";
+import { visibleProfile } from "./public";
 import { deviceCookie, raceDevice } from "./timeouts";
 
 type Page = {
@@ -57,8 +58,16 @@ export const publicProfilePage = servePage({
   pattern: /^\/u\/[a-z0-9_-]{3,20}\/?$/i,
   asset: "/u",
   exists: async (request, env, url) =>
-    (await cachedPublicProfile(request, env, url.pathname.split("/")[2] ?? "")) !== null,
+    (await visibleProfile(request, env, url.pathname.split("/")[2] ?? "", await currentUser(request, env))) !== null,
   // a profile is opt-in to be seen, not to be indexed
+  withHeaders: async (_request, response) => response.headers.set("X-Robots-Tag", "noindex"),
+});
+
+/** Every /friends/CODE is the friends page, which reads the invite code from the address. */
+export const friendsPage = servePage({
+  pattern: /^\/friends\/([A-Za-z0-9]{8}\/?)?$/,
+  asset: "/friends",
+  // an invite is for the people it was sent to, not for search results
   withHeaders: async (_request, response) => response.headers.set("X-Robots-Tag", "noindex"),
 });
 

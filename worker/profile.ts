@@ -1,6 +1,7 @@
 import { emptyProfile, type Profile } from "../src/profile";
 import { mergeProfiles, sanitizeProfile } from "../src/profile-merge";
 import { currentUser } from "./auth";
+import { forgetFriendData, syncFriendData } from "./friends";
 import { type Env, fail, json } from "./http";
 import { type RemovedBest, removedBests, withinLimits } from "./profile-limits";
 import { deviceIdSchema, parseBody, profileBody } from "./schemas";
@@ -81,6 +82,7 @@ async function writeProfile(
       db.prepare("DELETE FROM profile_shares WHERE user_id = ? AND device = ?").bind(userId, oldest.device),
     );
   }
+  const own = withinLimits(sanitizeProfile(share), removed);
   // the epoch is checked again inside the write, so a reset that lands in between still wins
   statements.push(
     db
@@ -89,7 +91,8 @@ async function writeProfile(
        SELECT ?, ?, ?, ? WHERE (SELECT profile_epoch FROM users WHERE id = ?) = ?
        ON CONFLICT (user_id, device) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
       )
-      .bind(userId, device, JSON.stringify(withinLimits(sanitizeProfile(share), removed)), now, userId, epoch),
+      .bind(userId, device, JSON.stringify(own), now, userId, epoch),
+    ...syncFriendData(db, userId, mergeProfiles([others, own]), now),
   );
   await db.batch(statements);
   return { epoch, profile: others, stale: false };
@@ -98,6 +101,7 @@ async function writeProfile(
 async function resetProfile(db: D1Database, userId: string): Promise<number> {
   await db.batch([
     db.prepare("DELETE FROM profile_shares WHERE user_id = ?").bind(userId),
+    ...forgetFriendData(db, userId, false),
     db.prepare("UPDATE users SET profile_epoch = profile_epoch + 1 WHERE id = ?").bind(userId),
   ]);
   return epochOf(db, userId);

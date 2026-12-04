@@ -6,12 +6,12 @@
   // a second public hostname would compete with the custom domain in search results
   "workers_dev": false,
   "preview_urls": false,
-  // only the API, public profiles, race rooms and the gated admin page wake the worker; static files stay free and uncounted
+  // only the API, public profiles, race rooms, invite links and the gated admin page wake the worker; static files stay free and uncounted
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/u/*", "/race/*", "/admin", "/admin/*", "/admin.html"]
+    "run_worker_first": ["/api/*", "/u/*", "/race/*", "/friends/*", "/admin", "/admin/*", "/admin.html"]
   },
   "d1_databases": [
     {
@@ -21,11 +21,15 @@
       "migrations_dir": "migrations"
     }
   ],
-  // one object per race room, holding both players' sockets while they race
+  // one object per race room, holding both players' sockets while they race,
+  // and one per signed-in account, holding its open tabs for presence and race invites
   "durable_objects": {
-    "bindings": [{ "name": "RACE", "class_name": "RaceRoom" }]
+    "bindings": [{ "name": "RACE", "class_name": "RaceRoom" }, { "name": "HUB", "class_name": "UserHub" }]
   },
-  "migrations": [{ "tag": "race-rooms", "new_sqlite_classes": ["RaceRoom"] }],
+  "migrations": [
+    { "tag": "race-rooms", "new_sqlite_classes": ["RaceRoom"] },
+    { "tag": "user-hubs", "new_sqlite_classes": ["UserHub"] }
+  ],
   "ratelimits": [
     { "name": "RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
     { "name": "RATE_LIMIT_READ", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }

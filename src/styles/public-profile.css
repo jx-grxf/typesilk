@@ -66,3 +66,8 @@
     height: 52px;
   }
 }
+
+/* add, answer or "friends", right under the name where it is seen */
+.public-profile .profile-friend {
+  margin-top: var(--space-2);
+}

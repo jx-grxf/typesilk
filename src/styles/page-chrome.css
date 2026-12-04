@@ -139,8 +139,12 @@ button {
     justify-content: center;
     padding: 0 8px;
   }
-  .page-head:has(.site-nav) .site-account {
+  .page-head:has(.site-nav) .site-account,
+  .page-head:has(.site-nav) .site-friends:not([hidden]) {
     margin-left: auto;
+  }
+  .page-head:has(.site-nav) .site-friends:not([hidden]) ~ .site-account {
+    margin-left: 0;
   }
   .site-name {
     max-width: 8rem;

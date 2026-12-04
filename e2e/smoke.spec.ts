@@ -438,3 +438,11 @@ test.describe("offline", () => {
     expect(cached.some((path) => path.startsWith("/assets/"))).toBe(true);
   });
 });
+
+test("the friends page explains itself without a server behind it", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("/friends");
+  await expect(page.locator("h1")).toHaveText("Friends");
+  await expect(page.locator("#friends-status")).not.toHaveText("Loading…");
+  expect(errors).toEqual([]);
+});

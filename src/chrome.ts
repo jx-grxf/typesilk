@@ -1,23 +1,32 @@
-import { type Account, currentAccount, loadAccount } from "./account";
+import { type Account, currentAccount, friendRequestCount, loadAccount } from "./account";
 import { avatarNode } from "./avatar";
 import { dailyNumber } from "./daily-number";
+import { showFriendsButton } from "./friends-badge";
 import { followPointer } from "./glass";
+import { startLive } from "./live";
+import { mountLiveNotice } from "./live-notice";
 
 // Runtime half of the subpage chrome. The links come from site-nav.ts at build time; this fills
 // the account slot so a signed-in visitor sees who they are on /daily, /race and /u/name.
 
-/** The account link, moved out of the nav's track to the end of the bar, where the app keeps its chip. */
+/** The friends and account links, moved out of the nav's track to the end of the bar, where the app keeps its chip. */
 function slot(): HTMLAnchorElement | null {
   const link = document.querySelector<HTMLAnchorElement>(".site-account");
+  const friends = document.querySelector<HTMLAnchorElement>(".site-friends");
   const head = link?.closest(".page-head");
+  if (friends && head && friends.parentElement !== head) head.append(friends);
   if (link && head && link.parentElement !== head) head.append(link);
   return link;
 }
 
 /** Shows the account's keyprint and name in the nav, or nothing when signed out. */
 export function showAccount(account: Account | null): void {
+  startLive(account);
+  mountLiveNotice();
   const link = slot();
   if (!link) return;
+  const friends = document.querySelector<HTMLAnchorElement>(".site-friends");
+  if (friends) showFriendsButton(friends, account, friendRequestCount());
   const name = account?.displayName ?? account?.username;
   if (!account || !name) {
     link.hidden = true;

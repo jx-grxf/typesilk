@@ -6,15 +6,34 @@ import "./styles/tokens.css";
 import "./styles/typing.css";
 import "./styles/app.css";
 import "./styles/profile.css";
-import { currentAccount, loadAccount, onAccountDeleted, onBeforeSignOut, prepareTicket } from "./account";
-import { fillAvatar, onAccountChange, openNames, openSignIn, renderPublicProfileSlot } from "./account-view";
+import {
+  currentAccount,
+  friendRequestCount,
+  loadAccount,
+  onAccountDeleted,
+  onBeforeSignOut,
+  prepareTicket,
+} from "./account";
+import {
+  fillAvatar,
+  onAccountChange,
+  openNames,
+  openSignIn,
+  openVisibility,
+  renderPresenceSlot,
+  renderPublicProfileSlot,
+} from "./account-view";
 import { awardBadges } from "./badges";
 import { commands } from "./commands";
 import { CustomTextDialog } from "./custom-text";
 import { dailyNumber } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
+import { takeInvite } from "./friends-api";
+import { showFriendsButton } from "./friends-badge";
 import { followPointer } from "./glass";
 import { listenForKeys } from "./keyboard";
+import { startLive } from "./live";
+import { mountLiveNotice } from "./live-notice";
 import { closeMenus } from "./menu";
 import { Palette } from "./palette";
 import { levelOf } from "./profile";
@@ -283,6 +302,9 @@ async function boot(): Promise<void> {
 
 function renderAccountChrome(): void {
   const user = currentAccount();
+  startLive(user);
+  mountLiveNotice();
+  showFriendsButton($<HTMLAnchorElement>("friends-button"), user, friendRequestCount());
   const button = $("profile-button");
   fillAvatar(button.querySelector<HTMLElement>(".mini-avatar")!);
   button.classList.toggle("signed-in", user !== null);
@@ -290,6 +312,7 @@ function renderAccountChrome(): void {
     user?.displayName ?? user?.username ?? "your profile";
   profilePage.refresh();
   renderPublicProfileSlot($("public-profile-slot"));
+  renderPresenceSlot($("presence-slot"));
   if (settings.mode === "daily") prepareTicket(dailyNumber(), settings.language);
   session.prefetchRanked();
 }
@@ -313,9 +336,19 @@ onAccountDeleted(() => store.release());
 
 // a boot that fails part way still shows the page, and the error still reaches the console
 void boot().finally(() => document.body.classList.add("ready"));
+
+/** An invite link opened before signing in picks up again once the account has a name and has answered who sees it. */
+function followInvite(): void {
+  const user = currentAccount();
+  if (!user?.username || !user.visibilityAsked) return;
+  const code = takeInvite();
+  if (code) location.assign(`/friends/${code}`);
+}
+
 onAccountChange(() => {
   syncAccount();
   renderAccountChrome();
+  followInvite();
 });
 void loadAccount().then((reached) => {
   // offline is not signed out: keep showing the account's stats from the last visit
@@ -326,7 +359,10 @@ void loadAccount().then((reached) => {
   if (signin === "failed") openSignIn("That sign-in didn't work. Try again.");
   else if (signin === "blocked") openSignIn("This account is blocked from the board.");
   else if (signin === "timeout") openSignIn("This account is on a timeout. Try again later.");
+  else if (signin === "friends" && !user) openSignIn("Sign in to add friends.");
   else if (user && !user.username) openNames(entryParams.get("name") ?? "");
+  else if (user && !user.visibilityAsked) openVisibility();
+  else followInvite();
 });
 
 // the dev server serves modules that change on every save, so only the built site works offline

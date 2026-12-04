@@ -3,6 +3,7 @@ import {
   deleteAccount,
   PROVIDER_NAMES,
   saveNames,
+  savePresence,
   savePublicProfile,
   signInProviders,
   signOut,
@@ -10,6 +11,7 @@ import {
 } from "./account";
 import { avatarNode } from "./avatar";
 import type { RunLog } from "./replay";
+import { toggleWord } from "./ui";
 import type { Language } from "./words";
 
 const NAME_ERRORS: Record<string, string> = {
@@ -187,6 +189,8 @@ export function openNames(suggested = ""): void {
       }
       closeAccountDialog();
       afterChange();
+      // a new name is a new account, which still has to say who sees its profile
+      if (!locked && !currentAccount()?.visibilityAsked) openVisibility();
     });
   });
   showDialog(form);
@@ -198,6 +202,53 @@ export function fillAvatar(node: HTMLElement): void {
   const user = currentAccount();
   if (user) node.replaceChildren(avatarNode(user.username ?? user.id));
   else node.textContent = "Y";
+}
+
+/**
+ * Asked once per account: friends always see the profile, everyone only if the person says so.
+ * Neither answer is preselected, and either one counts as answered.
+ */
+export function openVisibility(): void {
+  const user = currentAccount();
+  if (!user?.username) return;
+  const error = text("p", "account-error", "");
+  error.setAttribute("role", "alert");
+  const choose = (everyone: boolean) => async () => {
+    for (const node of foot.querySelectorAll("button")) node.disabled = true;
+    const code = await savePublicProfile(everyone);
+    for (const node of foot.querySelectorAll("button")) node.disabled = false;
+    if (code) {
+      error.textContent = code === "offline" ? "Couldn't reach the server. Try again." : "That didn't work. Try again.";
+      return;
+    }
+    closeAccountDialog();
+    afterChange();
+  };
+  const foot = document.createElement("div");
+  foot.className = "account-choices";
+  const friends = text("button", "btn", "friends only");
+  friends.type = "button";
+  friends.addEventListener("click", choose(false));
+  const everyone = text("button", "btn", "everyone");
+  everyone.type = "button";
+  everyone.addEventListener("click", choose(true));
+  foot.append(friends, everyone);
+  const title = text("h2", "account-title", "Who sees your profile?");
+  title.tabIndex = -1;
+  showDialog(
+    title,
+    text(
+      "p",
+      "account-note",
+      "Your friends see your level, records, badges and the days you typed. Everyone means the same page is open to anyone with the address " +
+        `/u/${user.username}. Search engines are asked not to list it, and letter stats stay private either way.`,
+    ),
+    text("p", "account-note", "You can change it any time from your profile or the command palette."),
+    error,
+    foot,
+  );
+  // neither answer is the default, so neither starts focused
+  title.focus();
 }
 
 /** Flips whether /u/name shows this account's profile. Nothing is public until this is called. */
@@ -285,6 +336,19 @@ export function publicProfileControls(): HTMLElement[] {
 /** The settings row's control; the panel is built before the account loads, so it's filled in here. */
 export function renderPublicProfileSlot(slot: HTMLElement): void {
   slot.replaceChildren(...publicProfileControls());
+}
+
+/** Whether friends see this account online. On by default; turning it off also stops race invites. */
+export function renderPresenceSlot(slot: HTMLElement): void {
+  const user = currentAccount();
+  if (!user) return slot.replaceChildren(linkButton("sign in first", () => openSignIn()));
+  if (!user.username) return slot.replaceChildren(linkButton("pick a name first", () => openNames()));
+  const toggle = toggleWord("visible", user.showPresence, (show) => {
+    void savePresence(show).then((code) => {
+      if (code) toggle.setAttribute("aria-pressed", String(!show));
+    });
+  });
+  slot.replaceChildren(toggle);
 }
 
 /** The row on the profile page: how to sign in, or who you are and how to leave. */

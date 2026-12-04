@@ -11,6 +11,7 @@ import { dailyNumber, dailyWords } from "./daily";
 import { $, prefersReducedMotion, withTransition } from "./dom";
 import { consistency, MIN_RATE_MS, rollingWpm, TypingEngine, wpm } from "./engine";
 import { FlowMeter } from "./flow";
+import { setLiveStatus } from "./live";
 import { localDay } from "./profile";
 import type { ProfileStore } from "./profile-store";
 import { setupName } from "./profile-view";
@@ -253,6 +254,7 @@ export class TypingSession {
     this.syncGhost();
     document.body.classList.remove("focus", "show-results", "running");
     this.state = "idle";
+    setLiveStatus("online");
     this.renderIdleNote();
     this.renderHud();
     this.setEscLabel();
@@ -319,6 +321,7 @@ export class TypingSession {
   private start(now: number): void {
     this.state = "running";
     this.startedAt = now;
+    setLiveStatus("typing");
     this.lastKeyAt = 0;
     this.gaps = [];
     document.body.classList.add("running");
@@ -407,6 +410,7 @@ export class TypingSession {
   finish(durationMs: number, failedAtWord: number | null = null): void {
     if (this.state !== "running") return;
     this.state = "done";
+    setLiveStatus("online");
     this.resultShortcuts.close(performance.now());
     document.body.classList.remove("focus", "pointer-awake", "running");
     this.stage.hideGhost();

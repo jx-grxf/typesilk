@@ -488,6 +488,21 @@ body.account-open #account-dialog {
   border-top: var(--hairline);
   color: var(--muted);
 }
+/* two equal answers to one question, side by side, neither of them the default */
+.account-choices {
+  display: flex;
+  gap: 8px;
+  margin-top: var(--space-3);
+}
+.account-choices .btn {
+  flex: 1;
+}
+#account-dialog .account-note + .account-note {
+  margin-top: var(--space-2);
+}
+.account-title:focus {
+  outline: none;
+}
 .account-foot a {
   color: inherit;
   text-decoration: none;
@@ -555,7 +570,8 @@ body.account-open #account-dialog {
 }
 
 /* a touch screen without a keyboard can't take the test, so it gets a page about what works here */
-body.touch:not(.has-keyboard) :is(#typing, #results, footer, #daily-link, .tools > :not(#theme-button), .hint) {
+body.touch:not(.has-keyboard)
+  :is(#typing, #results, footer, #daily-link, .tools > :not(#theme-button, #friends-button), .hint) {
   display: none;
 }
 body.touch:not(.has-keyboard):not(.show-profile) #touch-note {

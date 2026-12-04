@@ -2,7 +2,14 @@ import { cookie, type Env, randomToken, readCookie, sha256 } from "./http";
 import { validDisplayName } from "./names";
 
 export type Provider = "github" | "google";
-export type SessionUser = { id: string; username: string | null; display_name: string | null; public_profile: number };
+export type SessionUser = {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  public_profile: number;
+  show_presence: number;
+  visibility_asked_at: number | null;
+};
 
 const SESSION_COOKIE = "__Host-typesilk_session";
 const OAUTH_COOKIE = "__Host-typesilk_oauth";
@@ -38,7 +45,8 @@ export async function sessionAccount(
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT users.id, users.username, users.display_name, users.public_profile, users.timeout_until
+    `SELECT users.id, users.username, users.display_name, users.public_profile, users.show_presence,
+            users.visibility_asked_at, users.timeout_until
      FROM sessions JOIN users ON users.id = sessions.user_id
      WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.banned_at IS NULL`,
   )

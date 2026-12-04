@@ -31,6 +31,8 @@ export type RaceFinish = {
 export type RacePlayer = {
   id: string;
   name: string;
+  /** The account's username, so the other player can add them as a friend. Null for guests. */
+  username: string | null;
   ready: boolean;
   chars: number;
   finish: RaceFinish | null;

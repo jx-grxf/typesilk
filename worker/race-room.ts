@@ -20,6 +20,8 @@ import { dropRoom, type FlagReason, flagFinish, publishRoom, type RoomPlayer } f
 import { raceLog } from "./schemas";
 
 const MAX_PLAYERS = 2;
+// the worker forwards the account's username; anything else in the header is dropped
+const USERNAME = /^[a-z0-9_-]{3,20}$/;
 const MAX_RACE_MS = 5 * 60_000;
 // a room nobody joins, or everyone left, is cleared after this
 const ROOM_TTL_MS = 60 * 60_000;
@@ -114,6 +116,9 @@ export class RaceRoom implements DurableObject {
     const conn: Conn = {
       id: crypto.randomUUID(),
       name: decodeHeaderName(request.headers.get("X-Race-Name")),
+      username: USERNAME.test(request.headers.get("X-Race-Username") ?? "")
+        ? request.headers.get("X-Race-Username")
+        : null,
       ready: false,
       chars: 0,
       finish: null,
@@ -384,9 +389,10 @@ export class RaceRoom implements DurableObject {
 
   private broadcast(startsIn: number | null = null): void {
     this.publish();
-    const players: RacePlayer[] = this.conns.map(({ id, name, ready, chars, finish, left }) => ({
+    const players: RacePlayer[] = this.conns.map(({ id, name, username, ready, chars, finish, left }) => ({
       id,
       name,
+      username,
       ready,
       chars,
       finish,

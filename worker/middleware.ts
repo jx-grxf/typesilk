@@ -44,6 +44,15 @@ export const signedIn = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+/** The same account check for reads, which already counted against the read budget and must not spend the writes. */
+export const signedInRead = createMiddleware<AppEnv>(async (c, next) => {
+  if (!c.env.TICKET_SECRET) return fail("signin_off", 503);
+  const user = await currentUser(c.req.raw, c.env);
+  if (!user) return fail("signin_required", 401);
+  c.set("user", user);
+  await next();
+});
+
 /**
  * Everything whose decoded, lowercased path starts with /admin goes to the admin page handler,
  * which answers the site's 404 page unless every check passes. This runs before any other route,
