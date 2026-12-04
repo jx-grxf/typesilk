@@ -85,7 +85,7 @@ export class RunRecorder {
   }
 
   record(key: string, now: number): void {
-    this.gaps.push(this.keys.length === 0 ? 0 : Math.round(now - this.lastAt));
+    this.gaps.push(this.keys.length === 0 ? 0 : Math.max(0, Math.round(now - this.lastAt)));
     this.keys.push(key);
     this.lastAt = now;
   }

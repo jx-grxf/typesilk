@@ -20,9 +20,13 @@ const tickets = new Map<string, Promise<string | null>>();
 const rankedTickets = new Map<string, Promise<RankedTicket | null>>();
 const readyTickets = new Map<string, RankedTicket>();
 let beforeSignOut: () => Promise<void> = async () => {};
+let accountLoaded = false;
 let markLoaded: () => void = () => {};
 const loaded = new Promise<void>((resolve) => {
-  markLoaded = resolve;
+  markLoaded = () => {
+    accountLoaded = true;
+    resolve();
+  };
 });
 let afterDelete: () => void = () => {};
 
@@ -185,8 +189,17 @@ function dropRankedTicket(id: string): void {
   readyTickets.delete(id);
 }
 
+/** True when a valid ticket for this setup is already sitting in memory with attempts left. */
+function hasReadyRankedTicket(id: string): boolean {
+  const ready = readyTickets.get(id);
+  return ready !== undefined && ready.used < RANKED_ATTEMPTS && Date.now() - ready.issuedAt <= RANKED_TICKET_MS;
+}
+
 /** Waits a moment for the ticket, so the first test after a change of setup can rank too. */
 export async function awaitRankedTicket(setup: RankedSetup, ms: number): Promise<void> {
+  const id = setupId(setup);
+  if (hasReadyRankedTicket(id)) return;
+  if (accountLoaded && !account?.username) return;
   await Promise.race([prepareRankedTicket(setup), new Promise((resolve) => setTimeout(resolve, ms))]);
 }
 
@@ -199,7 +212,13 @@ export function takeRankedAttempt(setup: RankedSetup): RankedAttempt | null {
     void prepareRankedTicket(setup);
     return null;
   }
-  return { setup, ticket: ready.ticket, seed: ready.seed, attempt: ready.used++ };
+  const attempt: RankedAttempt = { setup, ticket: ready.ticket, seed: ready.seed, attempt: ready.used++ };
+  // when the last attempt on this ticket is handed out, fetch the next one in the background so Tab stays instant
+  if (ready.used >= RANKED_ATTEMPTS) {
+    dropRankedTicket(id);
+    void prepareRankedTicket(setup);
+  }
+  return attempt;
 }
 
 async function fetchPercentile(setup: RankedSetup, wpm: number): Promise<Percentile | null> {

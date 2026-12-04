@@ -1,9 +1,8 @@
 import type { CaretMotion, CaretStyle, Layout } from "./settings";
-import { Spring, springEasing } from "./spring";
+import { Spring } from "./spring";
 
-const PRESS = springEasing(620, 24);
-const SHAKE = springEasing(1000, 18);
 const ACTIVE_LINE = 1; // in the line layouts the active line stays second, so one finished line remains visible
+const TAPE_BEHIND_WINDOW = 24;
 
 type Tuning = { caret: [number, number]; wrap: [number, number]; scrollX: [number, number]; scrollY: [number, number] };
 
@@ -26,6 +25,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): H
 export class Stage {
   private wordEls: HTMLElement[] = [];
   private wordPos: { left: number; top: number }[] = [];
+  private wordWidths: number[] = [];
   private letterLefts: number[][] = [];
   private prefix: number[] = [0];
   private lengths: number[] = [];
@@ -33,6 +33,7 @@ export class Stage {
   private firstTop = 0;
   private activeWord = 0;
   private lastLine = 0;
+  private hiddenBefore = 0;
 
   private scrollX = new Spring(0, 620, 46);
   private scrollY = new Spring(0, 420, 38);
@@ -46,6 +47,7 @@ export class Stage {
   private pulse = new Spring(1, 900, 26);
   private nudge = new Spring(0, 900, 22);
   private flowLevel = 0;
+  private pbPace = false;
   private written: Record<string, string> = {};
 
   layout: Layout = "tape";
@@ -61,6 +63,10 @@ export class Stage {
     private flowEl: HTMLElement,
   ) {}
 
+  get instantMotion(): boolean {
+    return this.instant;
+  }
+
   setMotion(motion: CaretMotion): void {
     this.instant = motion === "off";
     this.tuning = MOTION[motion === "off" ? "snappy" : motion];
@@ -72,15 +78,26 @@ export class Stage {
     [this.scrollY.stiffness, this.scrollY.damping] = scrollY;
   }
 
+  setPbPace(active: boolean): void {
+    if (this.pbPace === active) return;
+    this.pbPace = active;
+    this.flowEl.classList.toggle("pb-pace", active);
+    this.flowEl.parentElement?.classList.toggle("pb-pace", active);
+  }
+
   reset(words: string[]): void {
     this.wordsEl.replaceChildren();
     this.wordEls = [];
     this.wordPos = [];
+    this.wordWidths = [];
     this.letterLefts = [];
     this.prefix = [0];
     this.lengths = [];
     this.activeWord = 0;
     this.lastLine = 0;
+    this.hiddenBefore = 0;
+    this.flowLevel = 0;
+    this.setPbPace(false);
     this.readLineHeight();
     this.append(words);
     this.setActive(0);
@@ -140,29 +157,85 @@ export class Stage {
     for (let i = from; i < this.wordEls.length; i++) {
       const rect = this.wordEls[i]!.getBoundingClientRect();
       this.wordPos[i] = { left: rect.left - base.left, top: rect.top - base.top };
+      this.wordWidths[i] = rect.width;
+    }
+  }
+
+  /** Re-measures wrapped layouts from an edited word, stopping as soon as following words stop shifting. */
+  private measureWordsIncremental(from: number): void {
+    const base = this.scroller.getBoundingClientRect();
+    for (let i = from; i < this.wordEls.length; i++) {
+      const rect = this.wordEls[i]!.getBoundingClientRect();
+      const next = { left: rect.left - base.left, top: rect.top - base.top };
+      const prev = this.wordPos[i];
+      this.wordPos[i] = next;
+      this.wordWidths[i] = rect.width;
+      if (i > from && prev && Math.abs(prev.left - next.left) < 0.01 && Math.abs(prev.top - next.top) < 0.01) {
+        break;
+      }
     }
   }
 
   /** Proportional type, so every letter gets its own measured x. The last entry is the word's end. */
-  private measureLetters(wordIndex: number): void {
+  private measureLetters(wordIndex: number): number {
     const word = this.wordEls[wordIndex]!;
-    const left = word.getBoundingClientRect().left;
+    for (const letter of word.children) {
+      letter.classList.remove("fx-ok", "fx-bad", "fx-in");
+    }
+    const wordRect = word.getBoundingClientRect();
+    const left = wordRect.left;
     const lefts: number[] = [];
     let end = 0;
     for (const letter of word.children) {
-      for (const animation of letter.getAnimations()) animation.finish();
       const rect = letter.getBoundingClientRect();
       lefts.push(rect.left - left);
       end = rect.right - left;
     }
     lefts.push(end);
     this.letterLefts[wordIndex] = lefts;
+    return wordRect.width;
+  }
+
+  /** Updates cached word geometry after adding/removing a letter without scanning the whole line. */
+  private remeasureEditedWord(wordIndex: number): void {
+    if (this.layout === "tape") {
+      const oldWidth = this.wordWidths[wordIndex] ?? 0;
+      const newWidth = this.measureLetters(wordIndex);
+      this.wordWidths[wordIndex] = newWidth;
+      const dx = newWidth - oldWidth;
+      if (dx !== 0) {
+        for (let i = wordIndex + 1; i < this.wordPos.length; i++) {
+          this.wordPos[i]!.left += dx;
+        }
+      }
+    } else {
+      this.measureWordsIncremental(wordIndex);
+      this.measureLetters(wordIndex);
+    }
+  }
+
+  /** Keeps far-behind tape words out of paint and compositing on long runs without changing layout. */
+  private syncTapeWindow(): void {
+    const cutoff = this.layout === "tape" ? Math.max(0, this.activeWord - TAPE_BEHIND_WINDOW) : 0;
+    if (cutoff > this.hiddenBefore) {
+      for (let i = this.hiddenBefore; i < cutoff; i++) {
+        const node = this.wordEls[i];
+        if (node) node.style.visibility = "hidden";
+      }
+    } else if (cutoff < this.hiddenBefore) {
+      for (let i = cutoff; i < this.hiddenBefore; i++) {
+        const node = this.wordEls[i];
+        if (node) node.style.visibility = "";
+      }
+    }
+    this.hiddenBefore = cutoff;
   }
 
   remeasureAll(wordIndex: number, charIndex: number): void {
     this.readLineHeight();
     this.measureWords(0);
     for (let i = 0; i < this.wordEls.length; i++) this.measureLetters(i);
+    this.syncTapeWindow();
     this.firstTop = this.wordPos[0]?.top ?? 0;
     this.caretTo(wordIndex, charIndex);
     for (const spring of [this.scrollX, this.scrollY, this.caretX, this.caretY, this.caretW])
@@ -174,6 +247,7 @@ export class Stage {
     this.wordEls[this.activeWord]?.classList.remove("active");
     this.wordEls[index]?.classList.add("active");
     this.activeWord = index;
+    this.syncTapeWindow();
   }
 
   caretTo(wordIndex: number, charIndex: number): void {
@@ -215,19 +289,17 @@ export class Stage {
   markCorrect(wordIndex: number, charIndex: number): void {
     const letter = this.letter(wordIndex, charIndex);
     if (!letter) return;
+    letter.classList.remove("fx-bad");
     letter.classList.add("ok");
-    if (this.letterFx) {
-      letter.animate([{ transform: "translateY(0.055em)" }, { transform: "none" }], PRESS);
-    }
+    if (this.letterFx) letter.classList.add("fx-ok");
   }
 
   markWrong(wordIndex: number, charIndex: number): void {
     const letter = this.letter(wordIndex, charIndex);
     if (!letter) return;
+    letter.classList.remove("fx-ok");
     letter.classList.add("bad");
-    if (this.letterFx) {
-      letter.animate([{ transform: "translateX(0.07em)" }, { transform: "none" }], SHAKE);
-    }
+    if (this.letterFx) letter.classList.add("fx-bad");
   }
 
   addExtra(wordIndex: number, ch: string): void {
@@ -236,18 +308,8 @@ export class Stage {
     const letter = el("span", "l bad x");
     letter.textContent = ch;
     word.append(letter);
-    // an extra letter is the one case that shifts everything after it
-    this.measureWords(wordIndex);
-    this.measureLetters(wordIndex);
-    if (this.letterFx) {
-      letter.animate(
-        [
-          { transform: "translateY(0.1em)", opacity: 0 },
-          { transform: "none", opacity: 1 },
-        ],
-        PRESS,
-      );
-    }
+    this.remeasureEditedWord(wordIndex);
+    if (this.letterFx) letter.classList.add("fx-in");
   }
 
   /** Zen mode: a typed letter that is its own target. */
@@ -257,31 +319,21 @@ export class Stage {
     const letter = el("span", "l ok");
     letter.textContent = ch;
     word.append(letter);
-    this.measureWords(wordIndex);
-    this.measureLetters(wordIndex);
-    if (this.letterFx) {
-      letter.animate(
-        [
-          { transform: "translateY(0.1em)", opacity: 0 },
-          { transform: "none", opacity: 1 },
-        ],
-        PRESS,
-      );
-    }
+    this.remeasureEditedWord(wordIndex);
+    if (this.letterFx) letter.classList.add("fx-in");
   }
 
   removeExtra(wordIndex: number): void {
     const word = this.wordEls[wordIndex];
-    word?.lastElementChild?.remove();
-    this.measureWords(wordIndex);
-    this.measureLetters(wordIndex);
+    if (!word?.lastElementChild) return;
+    word.lastElementChild.remove();
+    this.remeasureEditedWord(wordIndex);
   }
 
   clearLetter(wordIndex: number, charIndex: number): void {
     const letter = this.letter(wordIndex, charIndex);
     if (!letter) return;
-    for (const animation of letter.getAnimations()) animation.cancel();
-    letter.classList.remove("ok", "bad");
+    letter.classList.remove("ok", "bad", "fx-ok", "fx-bad", "fx-in");
   }
 
   wordDone(wordIndex: number, perfect: boolean, typedLength: number): void {
@@ -321,6 +373,11 @@ export class Stage {
     this.ghostEl.classList.remove("on");
   }
 
+  renderNow(flow?: number): void {
+    if (flow !== undefined) this.flowLevel = flow;
+    this.render();
+  }
+
   update(dt: number, flow: number): boolean {
     const springs = [
       this.scrollX,
@@ -333,7 +390,9 @@ export class Stage {
       this.pulse,
       this.nudge,
     ];
-    for (const spring of springs) spring.step(dt);
+    if (dt > 0) {
+      for (const spring of springs) spring.step(dt);
+    }
     this.flowLevel = flow;
     this.render();
     return !springs.every((spring) => spring.settled);
@@ -349,11 +408,11 @@ export class Stage {
     const tape = this.layout === "tape";
     const caretX = tape ? this.scrollX.x : this.caretX.x;
     const caretY = tape ? 0 : this.caretY.x;
-    // line carets stretch with speed; block and underline carets take the width of the letter
+    // line carets stretch with speed in every layout; block and underline carets take the width of the letter
     const scaleX =
       this.caretStyle === "line"
         ? tape
-          ? 1
+          ? 1 + Math.min(Math.abs(this.scrollX.v) / 1400, 1.15)
           : 1 + Math.min(Math.abs(this.caretX.v) / 1100, 2)
         : Math.max(this.caretW.x, 2);
     this.write(
@@ -370,5 +429,11 @@ export class Stage {
       `translate3d(${(-this.scrollX.x).toFixed(2)}px,${(-this.scrollY.x).toFixed(2)}px,0)`,
     );
     this.write("flow", this.flowEl, `scaleX(${Math.max(this.flowLevel, 0).toFixed(3)})`);
+    const flowStr = Math.max(0, Math.min(1, this.flowLevel)).toFixed(2);
+    if (this.written.flowVar !== flowStr) {
+      this.written.flowVar = flowStr;
+      this.caretEl.style.setProperty("--flow", flowStr);
+      this.flowEl.style.setProperty("--flow", flowStr);
+    }
   }
 }

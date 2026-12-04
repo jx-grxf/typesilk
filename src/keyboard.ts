@@ -1,5 +1,6 @@
 import { accountDialogOpen, closeAccountDialog, trapDialogFocus } from "./account-view";
 import type { CustomTextDialog } from "./custom-text";
+import { eventTime } from "./dom";
 import { menuKey, menuOpen } from "./menu";
 import type { Palette } from "./palette";
 import type { ProfilePage } from "./profile-page";
@@ -7,6 +8,8 @@ import { shareResult } from "./results";
 import { toggleReplay } from "./run-replay";
 import type { TypingSession } from "./session";
 import type { Settings } from "./settings";
+
+export { eventTime };
 
 export type KeyboardContext = {
   settings: Settings;
@@ -34,6 +37,7 @@ export function listenForKeys(ctx: KeyboardContext): void {
     // an open menu takes its own keys; any other key closes it and carries on to the test
     if (menuOpen() && menuKey(event)) return;
 
+    const now = eventTime(event);
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
     if (mod && (key === "k" || (event.shiftKey && key === "p"))) {
@@ -63,7 +67,7 @@ export function listenForKeys(ctx: KeyboardContext): void {
     if (event.key === "Escape") {
       event.preventDefault();
       if (session.running) {
-        if (session.openEnded) session.finish(session.elapsed(event.timeStamp));
+        if (session.openEnded) session.finish(session.elapsed(now));
         else void session.restart();
       } else {
         ctx.setPanel(true);
@@ -73,7 +77,7 @@ export function listenForKeys(ctx: KeyboardContext): void {
     if (session.state === "done") {
       if (event.key === "Enter") void session.restart();
       // nobody stops typing the instant a run ends, and t, c, s and r are common letters
-      if (!session.shortcutsReady(event.timeStamp)) return;
+      if (!session.shortcutsReady(now)) return;
       const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
       if (key === "t" && plain) ctx.change({ mode: "train" });
       if (key === "c" && plain) void shareResult("copy");
@@ -85,25 +89,25 @@ export function listenForKeys(ctx: KeyboardContext): void {
 
     if (event.key === "Enter" && event.shiftKey && ctx.settings.mode === "zen" && session.running) {
       event.preventDefault();
-      session.finish(session.elapsed(event.timeStamp));
+      session.finish(session.elapsed(now));
       return;
     }
 
     const altGraph = event.getModifierState("AltGraph");
     if (event.key === "Backspace") {
       event.preventDefault();
-      session.typeBackspace(event.ctrlKey || event.altKey, event.code, event.timeStamp);
+      session.typeBackspace(event.ctrlKey || event.altKey, event.code, now);
       return;
     }
     if ((event.ctrlKey || event.metaKey) && !altGraph) return;
     if (event.key === " ") {
       event.preventDefault();
-      session.typeSpace(event.code, event.timeStamp);
+      session.typeSpace(event.code, now);
       return;
     }
     if (event.key.length === 1 && !event.repeat) {
       event.preventDefault();
-      session.typeChar(event.key, event.code, event.timeStamp);
+      session.typeChar(event.key, event.code, now);
     }
   });
 }

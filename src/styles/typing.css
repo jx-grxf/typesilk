@@ -161,6 +161,48 @@ body.running #idle-note {
 .l.missed {
   color: color-mix(in srgb, var(--accent) 45%, var(--dim));
 }
+/* GPU-composited letter micro-motion: zero WAAPI allocations per keypress */
+.l.fx-ok {
+  animation: letter-press 210ms var(--ease-out);
+}
+.l.fx-bad {
+  animation: letter-shake 230ms var(--ease-out);
+}
+.l.fx-in {
+  animation: letter-in 190ms var(--ease-out);
+}
+@keyframes letter-press {
+  from {
+    transform: translate3d(0, 0.055em, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes letter-shake {
+  0% {
+    transform: translate3d(0.07em, 0, 0);
+  }
+  38% {
+    transform: translate3d(-0.032em, 0, 0);
+  }
+  72% {
+    transform: translate3d(0.012em, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes letter-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.1em, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
 .word.flawed {
   text-decoration: underline 1px var(--accent);
   text-underline-offset: 0.14em;
@@ -181,14 +223,30 @@ body.running #idle-note {
   margin-left: calc(var(--fs) * -0.05);
   height: calc(var(--fs) * 0.98);
   top: calc((var(--line) - var(--fs) * 0.98) / 2);
+  border-radius: 1px;
   background: var(--accent);
+}
+/* quiet flow halo: opacity scales smoothly with --flow without re-rasterising the shadow */
+#caret::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 11px 1.5px color-mix(in srgb, var(--accent) 52%, transparent);
+  opacity: calc(var(--flow, 0) * 0.42);
+  pointer-events: none;
+  transition: opacity var(--fast) ease;
 }
 
 /* block and underline carets are 1px wide and scaled to the letter under them */
 :root:is([data-caret="block"], [data-caret="underline"]) #caret {
   width: 1px;
   margin-left: 0;
+  border-radius: 0;
   transform-origin: 0 50%;
+}
+:root:is([data-caret="block"], [data-caret="underline"]) #caret::after {
+  display: none;
 }
 :root[data-caret="block"] #caret {
   background: color-mix(in srgb, var(--accent) 34%, transparent);
@@ -213,22 +271,31 @@ body.running #idle-note {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #caret.idle {
+  #caret.idle,
+  .l.fx-ok,
+  .l.fx-bad,
+  .l.fx-in {
     animation: none;
+  }
+  #caret::after {
+    display: none;
   }
 }
 
+/* minimalist vertical pace hairline, quiet enough to never compete with the active caret */
 #ghost {
-  width: 0.5em;
-  font-size: var(--fs);
-  height: 2px;
-  top: calc(var(--line) - 5px);
-  background: var(--muted);
+  width: max(2px, calc(var(--fs) * 0.022));
+  margin-left: calc(var(--fs) * -0.045);
+  height: calc(var(--fs) * 0.92);
+  top: calc((var(--line) - var(--fs) * 0.92) / 2);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--fade) ease;
 }
 #ghost.on {
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 /* the rule under the text, which the flow line grows along from the caret; its ends fade into the page */
@@ -239,15 +306,32 @@ body.running #idle-note {
   background: var(--rule);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  transition: background-color var(--fade) ease;
+}
+#flow-track.pb-pace {
+  background: color-mix(in srgb, var(--accent) 24%, var(--rule));
 }
 
 #flow-line {
   width: 100%;
   height: 100%;
   background: var(--accent);
+  opacity: calc(0.58 + var(--flow, 0) * 0.42);
   transform: scaleX(0);
   transform-origin: var(--anchor) 0;
   will-change: transform;
+  transition:
+    opacity var(--fast) ease,
+    box-shadow var(--fade) ease;
+}
+#flow-line.pb-pace {
+  opacity: 1;
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  #flow-line.pb-pace {
+    box-shadow: none;
+  }
 }
 
 /* the line layouts read like a page instead of a tape */
