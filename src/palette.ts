@@ -49,6 +49,7 @@ export class Palette {
     this.input.value = "";
     this.open_ = true;
     this.root.inert = false;
+    this.input.setAttribute("aria-expanded", "true");
     document.body.classList.add("palette-open");
     refract(this.root);
     const current = this.all.findIndex((command) => command.current && command.group === "mode");
@@ -62,6 +63,8 @@ export class Palette {
     if (this.previewed) this.revertPreview();
     this.previewed = false;
     this.root.inert = true;
+    this.input.setAttribute("aria-expanded", "false");
+    this.input.removeAttribute("aria-activedescendant");
     this.input.blur();
     document.body.classList.remove("palette-open");
   }
@@ -69,9 +72,10 @@ export class Palette {
   private filter(selected: number): void {
     this.shown = fuzzyFilter(this.all, this.input.value, (command) => `${command.group} ${command.label}`);
     this.list.querySelectorAll(".pal-row, .pal-empty").forEach((node) => node.remove());
-    this.rows = this.shown.map((command) => {
+    this.rows = this.shown.map((command, i) => {
       const row = document.createElement("div");
       row.className = "pal-row";
+      row.id = `pal-option-${i}`;
       row.setAttribute("role", "option");
       const group = document.createElement("span");
       group.className = "pal-group";
@@ -95,12 +99,17 @@ export class Palette {
   }
 
   private select(at: number, scroll: boolean, instant = false): void {
-    if (at < 0) return;
+    if (at < 0) {
+      this.input.removeAttribute("aria-activedescendant");
+      return;
+    }
     this.rows[this.index]?.removeAttribute("aria-selected");
     this.index = at;
     const row = this.rows[at];
     if (!row) return;
     row.setAttribute("aria-selected", "true");
+    // focus stays in the field; the screen reader follows the chosen row through this
+    this.input.setAttribute("aria-activedescendant", row.id);
     this.highlight.style.transition = instant ? "none" : "";
     this.highlight.style.transform = `translateY(${row.offsetTop}px)`;
     this.highlight.style.height = `${row.offsetHeight}px`;

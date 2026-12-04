@@ -20,6 +20,34 @@ export type KeyboardContext = {
   change(patch: Partial<Settings>): void;
 };
 
+/**
+ * The button, link or field someone moved to with the keyboard. A button that merely kept the
+ * focus after a click doesn't count, so space and enter still type and restart as before.
+ */
+function focusedControl(): HTMLElement | null {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body || !active.matches(":focus-visible")) return null;
+  return active.matches("a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])") ? active : null;
+}
+
+/** Keeps tab inside an open dialog: past the last control it wraps to the first, and back. */
+function trapFocus(event: KeyboardEvent, dialog: HTMLElement): void {
+  const items = [
+    ...dialog.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled), [tabindex='0']"),
+  ].filter((item) => item.offsetParent !== null);
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) return;
+  const inside = dialog.contains(document.activeElement) && document.activeElement !== dialog;
+  if (event.shiftKey && (document.activeElement === first || !inside)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 /** One listener for the whole page; whatever is open on top gets the keys first. */
 export function listenForKeys(ctx: KeyboardContext): void {
   const { session, palette, customText, profilePage } = ctx;
@@ -52,8 +80,24 @@ export function listenForKeys(ctx: KeyboardContext): void {
 
     if (ctx.panelOpen()) {
       if (event.key === "Escape") ctx.setPanel(false);
+      else if (event.key === "Tab") trapFocus(event, document.getElementById("panel")!);
       return;
     }
+
+    // a control reached with the keyboard keeps its keys: tab moves on, enter and space press it,
+    // escape hands the keys back to the test, and any other key does that and types
+    const focused = focusedControl();
+    if (focused) {
+      if (event.key === "Tab" || event.key === "Enter" || event.key === " ") return;
+      if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") return;
+      focused.blur();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        return;
+      }
+    }
+    // shift tab from the test, outside a run, walks into the page's controls instead of restarting
+    if (event.key === "Tab" && event.shiftKey && !session.running && !focused) return;
 
     if (event.key === "Tab") {
       event.preventDefault();

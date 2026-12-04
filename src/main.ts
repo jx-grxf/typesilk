@@ -127,8 +127,12 @@ function panelOpen(): boolean {
 
 function setPanel(open: boolean): void {
   if (open) closeMenus();
+  const wasOpen = panelOpen();
   document.body.classList.toggle("panel-open", open);
   panelEl.inert = !open;
+  // a dialog takes the focus, so a screen reader lands in it; closing hands the keys back to the test
+  if (open && !wasOpen) panelEl.focus({ preventScroll: true });
+  if (!open && wasOpen && panelEl.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   // rows slide in one after another, so the panel reads top to bottom as it opens
   if (open) [...$("panel-body").children].forEach((row, i) => (row as HTMLElement).style.setProperty("--i", String(i)));
   if (open) requestAnimationFrame(() => segments.forEach((seg) => seg.sync()));

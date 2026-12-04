@@ -92,7 +92,8 @@
         </div>
         <div id="flow-track" aria-hidden="true"><div id="flow-line"></div></div>
       </section>
-      <section id="results" aria-live="polite"></section>
+      <section id="results" aria-label="results"></section>
+      <p id="result-announce" class="visually-hidden" role="status" aria-live="polite"></p>
       <section id="profile" aria-label="your typing"></section>
       <section id="touch-note">
         <p class="touch-title">typesilk needs a keyboard.</p>
@@ -125,14 +126,14 @@
     </div>
 
     <div id="backdrop"></div>
-    <aside id="panel" aria-label="settings" inert>
-      <div class="panel-head"><h2>Settings</h2><button id="close-settings" class="btn quiet" type="button">close <kbd class="key">esc</kbd></button></div>
+    <aside id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1" inert>
+      <div class="panel-head"><h2 id="panel-title">Settings</h2><button id="close-settings" class="btn quiet" type="button">close <kbd class="key">esc</kbd></button></div>
       <div id="panel-body"></div>
     </aside>
 
-    <div id="palette" aria-label="commands" inert>
-      <input id="palette-input" type="text" placeholder="search settings and actions" autocomplete="off" spellcheck="false" aria-label="search commands" aria-controls="palette-list" />
-      <div id="palette-list" role="listbox"><span id="palette-hl" aria-hidden="true"></span></div>
+    <div id="palette" role="dialog" aria-label="commands" inert>
+      <input id="palette-input" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" placeholder="search settings and actions" autocomplete="off" spellcheck="false" aria-label="search commands" aria-controls="palette-list" />
+      <div id="palette-list" role="listbox" aria-label="commands"><span id="palette-hl" aria-hidden="true"></span></div>
       <div class="pal-foot"><span><kbd class="key">&uarr;&darr;</kbd> choose</span><span><kbd class="key">enter</kbd> run</span><span><kbd class="key">esc</kbd> close</span></div>
     </div>
 

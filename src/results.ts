@@ -325,6 +325,12 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
   root.replaceChildren();
   root.scrollTop = 0;
   refreshScrollEdges();
+  // a screen reader hears one short line, not the whole page of results
+  const announce = document.getElementById("result-announce");
+  if (announce) {
+    const best = data.reward.isBest ? ", a new best" : "";
+    announce.textContent = `${Math.round(data.wpm)} words per minute, ${Math.round(data.accuracy)}% accuracy${best}.`;
+  }
 
   const top = document.createElement("div");
   top.className = "result-top";

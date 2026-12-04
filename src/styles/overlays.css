@@ -34,6 +34,10 @@ body:is(.panel-open, .palette-open, .custom-open, .account-open) #backdrop {
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
 }
+/* the panel takes the focus when it opens, for screen readers; the ring belongs to its controls */
+#panel:focus {
+  outline: none;
+}
 body.panel-open #panel-body > * {
   animation: panel-row var(--spring-ms, 400ms) var(--spring, ease) backwards;
   animation-delay: calc(var(--i, 0) * 14ms + 60ms);
