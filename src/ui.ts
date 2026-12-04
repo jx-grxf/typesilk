@@ -1,5 +1,5 @@
 import { prefersReducedMotion } from "./dom";
-import { GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
+import { GOALS, type Settings, THEME_LEVELS, THEMES, type Theme, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
 import { WORD_LIST_SIZES } from "./words";
 
@@ -80,6 +80,57 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
     current = next as T;
     sync();
   }
+  return { root, set, sync };
+}
+
+/**
+ * The themes as cards, each with its own "Aa" drawn by that theme. A theme you haven't reached
+ * says which level opens it on the card itself, since a tooltip on a disabled button never shows.
+ */
+export function themeGrid(value: () => Theme, level: () => number, onSelect: (theme: Theme) => void): Segment {
+  const root = document.createElement("div");
+  root.className = "theme-grid";
+  root.setAttribute("role", "group");
+  root.setAttribute("aria-label", "theme");
+  // read on every sync, so a theme picked in the menu or the palette shows here too
+  let current = value();
+  const cards = THEMES.map((theme) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "theme-card";
+    card.innerHTML = `<span class="menu-swatch" data-theme="${theme}" aria-hidden="true"><span>Aa</span><i></i></span><span class="theme-card-text"><b>${theme}</b><small></small></span>`;
+    card.addEventListener("click", () => {
+      if (card.getAttribute("aria-disabled") === "true") return;
+      card.blur();
+      onSelect(theme);
+      set(theme);
+    });
+    root.append(card);
+    return card;
+  });
+  function sync(): void {
+    current = value();
+    THEMES.forEach((theme, i) => {
+      const card = cards[i]!;
+      const opensAt = themeLevel(theme);
+      const locked = opensAt > level();
+      card.setAttribute("aria-pressed", String(theme === current));
+      card.setAttribute("aria-disabled", String(locked));
+      card.classList.toggle("locked", locked);
+      card.querySelector("small")!.textContent = locked ? `level ${opensAt}` : "";
+      card.setAttribute("aria-label", locked ? `${theme}, opens at level ${opensAt}` : theme);
+    });
+  }
+  function set(next: unknown): void {
+    const picked = next as Theme;
+    sync();
+    // a caller without live settings behind value() still sees its pick
+    if (current !== picked) {
+      current = picked;
+      cards.forEach((card, i) => card.setAttribute("aria-pressed", String(THEMES[i] === picked)));
+    }
+  }
+  sync();
   return { root, set, sync };
 }
 
@@ -185,15 +236,15 @@ export function buildPanel(
         `more open up at level ${Object.values(THEME_LEVELS)
           .join(", ")
           .replace(/, (\d+)$/, " and $1")}`,
-        seg(
-          THEMES.map((value) => ({
-            label: value,
-            value,
-            locked: () => (themeLevel(value) > level() ? `from level ${themeLevel(value)}` : null),
-          })),
-          s.theme,
-          (theme) => change({ theme }),
-        ),
+        (() => {
+          const grid = themeGrid(
+            () => s.theme,
+            level,
+            (theme) => change({ theme }),
+          );
+          segments.push(grid);
+          return grid.root;
+        })(),
       ),
     ),
     onOff("Liquid glass", "buttons and menus as glass; off draws them flat", "glass"),

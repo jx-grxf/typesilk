@@ -117,6 +117,70 @@ body.panel-open #panel {
   cursor: default;
 }
 
+/* the themes as cards, each with an "Aa" in its own colours; a locked one names its level */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.theme-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid var(--control-line);
+  border-radius: 14px;
+  background: var(--control);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    background-color var(--fast) ease,
+    border-color var(--fast) ease;
+}
+.theme-card:hover:not(.locked) {
+  background: var(--control-hover);
+  border-color: var(--control-line-strong);
+}
+.theme-card[aria-pressed="true"] {
+  background: var(--control-on);
+  border-color: var(--control-line-strong);
+}
+.theme-card-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+.theme-card-text b {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.theme-card-text small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-style: italic;
+}
+.theme-card-text small:empty {
+  display: none;
+}
+.theme-card.locked {
+  cursor: default;
+}
+.theme-card.locked b {
+  color: var(--muted);
+}
+.theme-card.locked .menu-swatch {
+  opacity: 0.45;
+}
+@media (max-width: 420px) {
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 input[type="range"] {
   flex: none;
   width: 150px;
