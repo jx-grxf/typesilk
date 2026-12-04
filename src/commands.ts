@@ -41,18 +41,20 @@ const SIZES: { label: string; value: Settings["textSize"] }[] = [
 export function commands(ctx: CommandContext): Command[] {
   const { settings, change } = ctx;
   const list: Command[] = [];
+  // a length belongs to its mode, so picking "15 seconds" from words switches to time as well
   const pick = <K extends keyof Settings>(
     group: string,
     key: K,
     values: readonly Settings[K][],
     label = (v: Settings[K]) => String(v),
+    mode?: Settings["mode"],
   ): void => {
     for (const value of values) {
       list.push({
         group,
         label: label(value),
-        current: settings[key] === value,
-        run: () => change({ [key]: value } as Partial<Settings>),
+        current: settings[key] === value && (mode === undefined || settings.mode === mode),
+        run: () => change({ [key]: value, ...(mode ? { mode } : {}) } as Partial<Settings>),
       });
     }
   };
@@ -89,9 +91,9 @@ export function commands(ctx: CommandContext): Command[] {
     list.push({ group: "account", label: "sign in", run: () => openSignIn() });
   }
   pick("mode", "mode", MODES);
-  pick("time", "time", [15, 30, 60], (v) => `${v} seconds`);
-  pick("words", "count", [25, 50, 100], (v) => `${v} words`);
-  pick("quote length", "quoteLength", QUOTE_LENGTHS);
+  pick("time", "time", [15, 30, 60], (v) => `${v} seconds`, "time");
+  pick("words", "count", [25, 50, 100], (v) => `${v} words`, "words");
+  pick("quote length", "quoteLength", QUOTE_LENGTHS, String, "quote");
   list.push({ group: "custom text", label: "edit", run: ctx.openCustom });
   toggle("custom shuffle", "customShuffle");
   pick("language", "language", Object.keys(LANGUAGES) as Language[]);

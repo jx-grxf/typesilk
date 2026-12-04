@@ -189,6 +189,18 @@ test("opens settings, then switches theme from the command palette", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("a length picked in the palette switches to its mode", async ({ page }) => {
+  const errors = watchErrors(page);
+  await openApp(page, { mode: "words", count: 25, time: 30 });
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.locator("#palette-input").fill("15 seconds");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#hud")).toHaveText("15");
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("typesilk.settings") ?? "{}"));
+  expect(stored).toMatchObject({ mode: "time", time: 15 });
+  expect(errors).toEqual([]);
+});
+
 const pages: [string, RegExp][] = [
   ["/daily", /Daily/],
   ["/daily?board=all-time&mode=words&length=50&lang=german", /All time/],
