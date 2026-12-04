@@ -433,6 +433,14 @@ button {
   }
   .colophon-links {
     justify-content: flex-start;
+    gap: 0 6px;
+  }
+  /* a finger needs more than a line of small text to hit */
+  .colophon-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 4px;
   }
   .profile-label {
     max-width: 7rem;

@@ -202,13 +202,13 @@ body.show-results #results {
 .board-row {
   display: flex;
   gap: 6px;
-  padding-left: calc(var(--offset) * 22px);
+  padding-left: calc(var(--offset) * var(--hk, 44px) / 2);
 }
 .hk {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--hk, 44px);
+  height: var(--hk, 44px);
   border: 1px solid var(--rule);
   font-size: 1.05rem;
   color: var(--ink);
@@ -217,6 +217,21 @@ body.show-results #results {
 }
 .hk.sparse {
   color: var(--dim);
+}
+/* on a phone the keys shrink to fit ten across, and a keyboard that still doesn't fit scrolls */
+@media (max-width: 560px) {
+  .heatmap {
+    --hk: max(22px, calc((100vw - 2 * var(--edge) - 80px) / 10));
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .board,
+  .board-row {
+    gap: 4px;
+  }
+  .hk {
+    font-size: 0.86rem;
+  }
 }
 
 .xp-row {

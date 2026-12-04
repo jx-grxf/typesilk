@@ -137,4 +137,13 @@ button {
   .site-name {
     max-width: 8rem;
   }
+  .page-foot nav {
+    gap: 0 6px;
+  }
+  .page-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 4px;
+  }
 }

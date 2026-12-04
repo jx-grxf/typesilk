@@ -22,3 +22,31 @@ body.show-profile :is(#typing, #results, footer) {
   visibility: hidden;
   pointer-events: none;
 }
+
+/* the way back sits flush with the page edge; its surface grows into the margin on hover */
+#profile > .profile-back.quiet {
+  margin-left: -18px;
+}
+
+/*
+ * On a narrow screen /me is a page that scrolls like one: the profile flows, the top bar stays on
+ * top, and the colophon comes after the last section instead of cutting into it.
+ */
+@media (max-width: 760px) {
+  body.show-profile {
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+  body.show-profile main {
+    display: block;
+  }
+  body.show-profile :is(#typing, #results, footer.setup) {
+    display: none;
+  }
+  body.show-profile #profile {
+    position: static;
+    overflow: visible;
+    padding-bottom: var(--space-4);
+  }
+}

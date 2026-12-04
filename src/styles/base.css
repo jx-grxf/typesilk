@@ -12,6 +12,8 @@ body {
 
 body {
   display: grid;
+  /* one column the width of the window, so a wide child scrolls inside itself instead of widening the page */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto auto;
   background: var(--bg);
   color: var(--ink);
