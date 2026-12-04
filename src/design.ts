@@ -22,6 +22,11 @@ import { buildPanel, type Segment, segment, toggleWord } from "./ui";
 
 const root = document.documentElement;
 applySpringTokens(root);
+// the load event waits for every stylesheet; WebKit can run this module before they apply
+const stylesReady: Promise<void> =
+  document.readyState === "complete"
+    ? Promise.resolve()
+    : new Promise((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
 followPointer();
 const segments: Segment[] = [];
 
@@ -85,6 +90,7 @@ function colours(): HTMLElement {
     }
   };
   paint();
+  void stylesReady.then(paint);
   root.addEventListener("ds-theme", paint);
   return grid;
 }
@@ -230,18 +236,26 @@ function components(): HTMLElement {
   const card = el("img", "ds-card");
   card.alt = "Result card in the current theme";
   const paintCard = (): void => {
-    void renderCard({
-      wpm: 112,
-      accuracy: 98,
-      raw: 116,
-      consistency: 91,
-      seconds: 30,
-      series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112],
-      setup: "time 30 · english",
-      date: new Date(),
-    }).then((blob) => {
-      card.src = URL.createObjectURL(blob);
-    });
+    void stylesReady
+      .then(() =>
+        renderCard({
+          wpm: 112,
+          accuracy: 98,
+          raw: 116,
+          consistency: 91,
+          seconds: 30,
+          series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112],
+          setup: "time 30 · english",
+          date: new Date(),
+        }),
+      )
+      .then((blob) => {
+        if (card.src) URL.revokeObjectURL(card.src);
+        card.src = URL.createObjectURL(blob);
+      })
+      .catch(() => {
+        card.alt = "The result card couldn't be drawn in this browser.";
+      });
   };
   paintCard();
   root.addEventListener("ds-theme", paintCard);
