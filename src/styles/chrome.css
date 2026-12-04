@@ -446,3 +446,15 @@ button {
     max-width: 7rem;
   }
 }
+/* the smallest phones keep logo, theme and chip on one row: the chip shows only its face */
+@media (max-width: 380px) {
+  .top .chip-text {
+    display: none;
+  }
+  .top .chip {
+    padding-right: 4px;
+  }
+  .top .meta {
+    gap: 6px;
+  }
+}

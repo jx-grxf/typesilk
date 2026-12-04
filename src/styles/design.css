@@ -4,7 +4,9 @@ body.design {
   overflow: auto;
 }
 
+/* the app's main is a grid; one column the width of the page keeps a wide specimen from widening it */
 .ds {
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1120px;
   margin: 0 auto;
   padding: var(--space-3) var(--edge) 120px;
@@ -33,7 +35,15 @@ body.design {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
   color: var(--muted);
+}
+/* on a phone the nine themes scroll inside their track instead of widening the page */
+.ds-controls .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .ds-section {

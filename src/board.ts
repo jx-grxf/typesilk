@@ -167,6 +167,12 @@ function fadeOverflow(nav: HTMLElement): void {
   };
   nav.addEventListener("scroll", update, { passive: true });
   new ResizeObserver(update).observe(nav);
+  // a chosen option past the edge of a narrow track would be invisible, so the track starts at it
+  const current = nav.querySelector<HTMLElement>("[aria-current]");
+  if (current && nav.scrollWidth > nav.clientWidth) {
+    const offset = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset - (nav.clientWidth - current.offsetWidth) / 2;
+  }
   update();
 }
 

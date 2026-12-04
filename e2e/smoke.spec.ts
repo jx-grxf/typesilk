@@ -341,14 +341,80 @@ test.describe("on a phone", () => {
     expect(errors).toEqual([]);
   });
 
-  for (const path of ["/daily", "/race", "/stats", "/about"]) {
+  test("a long missing address doesn't widen the 404 page", async ({ page }) => {
+    // vite preview answers unknown paths with the app, so this one gets the 404 page as the worker would serve it
+    await page.route("**/a-long-address-that-names-nothing-at-all", async (route) =>
+      route.fulfill({ response: await route.fetch({ url: new URL("/404", route.request().url()).href }) }),
+    );
+    await page.goto("/a-long-address-that-names-nothing-at-all");
+    await expect(page.locator(".nf-typed")).toBeVisible();
+    await page.waitForTimeout(400);
+    await fitsTheScreen(page);
+  });
+
+  test("the chosen setup on the all-time board sits inside its track", async ({ page }) => {
+    await page.goto("/daily?board=all-time&mode=words&length=100");
+    const track = page.locator("#board-setups");
+    const chosen = track.locator("[aria-current]");
+    await expect(chosen).toHaveText("words 100");
+    const [box, at] = await Promise.all([track.boundingBox(), chosen.boundingBox()]);
+    expect(at!.x).toBeGreaterThanOrEqual(box!.x - 1);
+    expect(at!.x + at!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+  });
+
+  for (const path of ["/daily", "/race", "/stats", "/about", "/design"]) {
     test(`${path} fits the screen`, async ({ page }) => {
       const errors = watchErrors(page);
       await page.goto(path);
-      await expect(page.locator(".page-head")).toBeVisible();
+      await expect(page.locator(".page-head, .ds-head").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await fitsTheScreen(page);
       expect(errors).toEqual([]);
     });
   }
+});
+
+test.describe("on the smallest phone", () => {
+  test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+  test("the keyboard note ends above the footer links and the top bar keeps to two rows", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ sound: false })));
+    await page.goto("/");
+    await expect(page.locator("#touch-note")).toBeVisible();
+    // the note rises into place, so it is measured where it comes to rest
+    await page
+      .locator("#touch-note")
+      .evaluate((note) => Promise.all(note.getAnimations({ subtree: true }).map((animation) => animation.finished)));
+    const lastLink = await page.locator(".touch-links a").last().boundingBox();
+    const footer = await page.locator(".colophon").boundingBox();
+    expect(lastLink!.y + lastLink!.height).toBeLessThanOrEqual(footer!.y);
+    const [logo, chip] = await Promise.all([
+      page.locator(".top .logo").boundingBox(),
+      page.locator("#profile-button").boundingBox(),
+    ]);
+    expect(Math.abs(logo!.y + logo!.height / 2 - (chip!.y + chip!.height / 2))).toBeLessThan(12);
+  });
+});
+
+test("esc on the profile goes back, and the hint says so", async ({ page }) => {
+  await openApp(page);
+  await page.locator("#profile-button").click();
+  await expect(page.locator("body")).toHaveClass(/show-profile/);
+  await expect(page.locator("#esc-label")).toHaveText("back");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toHaveClass(/show-profile/);
+  await expect(page.locator("#esc-label")).toHaveText("settings");
+});
+
+test("a track of options is one tab stop that the arrow keys walk", async ({ page }) => {
+  await openApp(page, { mode: "time", time: 30 });
+  const modes = page.locator(".mode-seg > button");
+  await expect(modes.filter({ hasText: "time" })).toHaveAttribute("tabindex", "0");
+  await expect(modes.filter({ hasText: "words" })).toHaveAttribute("tabindex", "-1");
+  await modes.filter({ hasText: "time" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(modes.filter({ hasText: "words" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#hud")).toHaveText(/\/\d+$/);
+  await expect(modes.filter({ hasText: "words" })).toHaveAttribute("tabindex", "0");
 });

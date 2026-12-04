@@ -588,7 +588,10 @@ body.touch:not(.has-keyboard):not(.show-profile) #touch-note {
 body.touch:not(.has-keyboard) :is(.again kbd, .profile-back kbd) {
   display: none;
 }
+/* the note and its links can be taller than a small phone, so the page grows and scrolls instead of running under the footer */
 body.touch:not(.has-keyboard) {
+  height: auto;
+  min-height: 100%;
   overflow-y: auto;
 }
 

@@ -15,11 +15,11 @@ const ICONS = `<meta name="theme-color" content="#0d0c0b" />
 const FOOTERS: Record<string, string> = {
   en: `<footer class="page-foot">
       <span><a href="https://johannesgrof.me">Johannes Grof</a></span>
-      <nav aria-label="legal"><a href="/about">about</a><a href="https://github.com/jx-grxf/typesilk">github</a><a href="/impressum">imprint</a><a href="/privacy">privacy</a><a href="/terms">terms</a></nav>
+      <nav aria-label="legal"><a href="/about">about</a><a href="/de" hreflang="de" lang="de">deutsch</a><a href="https://github.com/jx-grxf/typesilk">github</a><a href="/privacy">privacy</a><a href="/impressum">imprint</a><a href="/terms">terms</a></nav>
     </footer>`,
   de: `<footer class="page-foot">
       <span><a href="https://johannesgrof.me/de/">Johannes Grof</a></span>
-      <nav aria-label="Rechtliches"><a href="/de">über typesilk</a><a href="https://github.com/jx-grxf/typesilk">GitHub</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="/nutzungsbedingungen">Nutzungsbedingungen</a></nav>
+      <nav aria-label="Rechtliches"><a href="/de">über typesilk</a><a href="/about" hreflang="en" lang="en">english</a><a href="https://github.com/jx-grxf/typesilk">GitHub</a><a href="/datenschutz">Datenschutz</a><a href="/impressum">Impressum</a><a href="/nutzungsbedingungen">Nutzungsbedingungen</a></nav>
     </footer>`,
 };
 
