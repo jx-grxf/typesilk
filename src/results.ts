@@ -5,6 +5,7 @@ import { renderHeatmap } from "./heatmap";
 import { levelOf, levelProgress, type RunReward } from "./profile";
 import type { RunLog } from "./replay";
 import { buildReplay } from "./run-replay";
+import { refreshScrollEdges } from "./scroll-edges";
 import { themesOpenedBetween } from "./settings";
 import { Spring } from "./spring";
 import type { KeyStats } from "./training";
@@ -319,6 +320,8 @@ function bestTag(data: ResultData): HTMLElement | null {
 
 export function renderResults(root: HTMLElement, data: ResultData): void {
   root.replaceChildren();
+  root.scrollTop = 0;
+  refreshScrollEdges();
 
   const top = document.createElement("div");
   top.className = "result-top";

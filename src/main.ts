@@ -20,6 +20,7 @@ import { Palette } from "./palette";
 import { levelOf } from "./profile";
 import { ProfilePage } from "./profile-page";
 import { ProfileStore } from "./profile-store";
+import { watchScrollEdges } from "./scroll-edges";
 import { TypingSession } from "./session";
 import { loadSettings, type Settings, saveSettings, shownTheme } from "./settings";
 import { buildSetupBar, type SetupBar } from "./setup-bar";
@@ -199,6 +200,7 @@ const profileReset = {
 
 listenForKeys({ settings, session, palette, customText, profilePage, panelOpen, setPanel, openPalette, change });
 followPointer();
+watchScrollEdges();
 
 let lastPointer = { x: -1, y: -1 };
 window.addEventListener("pointermove", (event) => {

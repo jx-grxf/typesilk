@@ -13,7 +13,7 @@
  * over and stretches like a drop on two springs (ui.ts).
  *
  * No backdrop blur on anything that stays on screen while you type. Only the floating menus blur
- * what is behind them.
+ * what is behind them, and the bars do so only while content scrolls under them (scroll-edges.ts).
  * With data-glass="off" this file does nothing and controls.css draws the controls flat;
  * prefers-reduced-transparency turns glass off the same way (themes.ts, main.ts).
  */
@@ -355,6 +355,27 @@
 }
 :root:not([data-glass="off"]) #palette-input {
   border-bottom-color: var(--glass-rim);
+}
+
+/*
+ * The bars: plain while nothing is under them, glass with a fine band on the edge that content
+ * scrolls under (scroll-edges.ts sets the classes). Never during a run.
+ */
+:root:not([data-glass="off"]) body:is(.show-profile, .show-results).under-top:not(.running) .chrome.top,
+:root:not([data-glass="off"]) body:is(.show-profile, .show-results).under-bottom:not(.running) .colophon {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+}
+:root:not([data-glass="off"]) body:is(.show-profile, .show-results).under-top:not(.running) .chrome.top {
+  box-shadow:
+    inset 0 -1px 0 var(--glass-rim),
+    0 1px 0 var(--spec-fresnel);
+}
+:root:not([data-glass="off"]) body:is(.show-profile, .show-results).under-bottom:not(.running) .colophon {
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 -1px 0 var(--spec-fresnel);
 }
 
 @media (prefers-reduced-transparency: reduce) {

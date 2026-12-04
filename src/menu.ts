@@ -2,6 +2,8 @@
 // overlay, so it gets a surface; it opens on --spring-snappy and gets out of the way the moment
 // someone starts typing, because a key that isn't for the menu closes it and goes to the test.
 
+import { refract } from "./glass";
+
 export type MenuItem = {
   value: string;
   label: string;
@@ -111,6 +113,7 @@ export class Menu {
     this.place();
     this.root.inert = false;
     this.root.classList.add("open");
+    refract(this.root);
     this.trigger.setAttribute("aria-expanded", "true");
     document.addEventListener("pointerdown", this.outside, true);
     window.addEventListener("resize", this.dismiss);

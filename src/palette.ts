@@ -1,4 +1,5 @@
 import { fuzzyFilter } from "./fuzzy";
+import { refract } from "./glass";
 
 export type Command = {
   group: string;
@@ -49,6 +50,7 @@ export class Palette {
     this.open_ = true;
     this.root.inert = false;
     document.body.classList.add("palette-open");
+    refract(this.root);
     const current = this.all.findIndex((command) => command.current && command.group === "mode");
     this.filter(Math.max(current, 0));
     this.input.focus();

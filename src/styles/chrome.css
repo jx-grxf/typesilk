@@ -33,6 +33,24 @@ body.focus:not(.pointer-awake) .chrome {
 
 /* ---------- top bar ---------- */
 
+/* sticky, so a page that scrolls (a narrow /me, a phone) slides under it */
+.chrome.top {
+  position: sticky;
+  top: 0;
+  transition:
+    opacity var(--fade) ease,
+    background-color var(--fast) ease,
+    box-shadow var(--fast) ease;
+}
+/* flat: the bar takes the page's colour and a hairline once something is under it */
+body:is(.show-profile, .show-results).under-top:not(.running) .chrome.top {
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--rule);
+}
+body:is(.show-profile, .show-results).under-bottom:not(.running) .colophon {
+  box-shadow: inset 0 1px 0 var(--rule);
+}
+
 .top .play {
   margin-right: auto;
 }
