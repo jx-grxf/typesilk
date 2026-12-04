@@ -3,6 +3,7 @@ import {
   type ClientMessage,
   COUNTDOWN_MS,
   DEFAULT_SETUP,
+  isRaceNote,
   isRaceSetup,
   maxChars,
   type RacePhase,
@@ -188,6 +189,8 @@ export class RaceRoom implements DurableObject {
         if (conn.id !== this.host || !target || target === conn) return this.error(conn, "not_allowed");
         return this.remove(target);
       }
+      case "note":
+        return this.note(conn, message.note);
       default:
         return this.error(conn, "unknown");
     }
@@ -223,6 +226,14 @@ export class RaceRoom implements DurableObject {
     conn.chars = chars as number;
     this.send({ t: "progress", id: conn.id, chars: conn.chars }, conn);
     if (Date.now() - this.publishedAt > PROGRESS_PUBLISH_MS) this.publish();
+  }
+
+  /** Relays one of the fixed post-race quick notes to everyone still in the room. */
+  private note(conn: Conn, value: unknown): void {
+    if (this.phase !== "done") return this.error(conn, "not_allowed");
+    if (!isRaceNote(value)) return this.error(conn, "bad_note");
+    const msg: ServerMessage = { t: "note", id: conn.id, note: value };
+    for (const other of this.conns) if (!other.left) this.post(other, msg);
   }
 
   /** The server replays the keys against its own copy of the words; the browser's word on speed counts for nothing. */

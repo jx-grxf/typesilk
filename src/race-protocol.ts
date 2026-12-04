@@ -8,6 +8,8 @@ export const CODE_LENGTH = 6;
 export const RACE_CODE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 export const RACE_LENGTHS = [25, 50, 100] as const;
 export type RaceLength = (typeof RACE_LENGTHS)[number];
+export const RACE_NOTES = ["gg", "nice pace", "again?"] as const;
+export type RaceNote = (typeof RACE_NOTES)[number];
 export const COUNTDOWN_MS = 3000;
 /** The close code a removed player's socket gets, from the host or the admin. */
 export const REMOVED_CLOSE = 4000;
@@ -57,9 +59,18 @@ export type ClientMessage =
   | { t: "progress"; chars: number }
   | { t: "finish"; log: RunLog }
   | { t: "rematch" }
-  | { t: "kick"; id: string };
+  | { t: "kick"; id: string }
+  | { t: "note"; note: RaceNote };
 
-export type ServerMessage = RoomState | { t: "progress"; id: string; chars: number } | { t: "error"; code: string };
+export type ServerMessage =
+  | RoomState
+  | { t: "progress"; id: string; chars: number }
+  | { t: "note"; id: string; note: RaceNote }
+  | { t: "error"; code: string };
+
+export function isRaceNote(value: unknown): value is RaceNote {
+  return typeof value === "string" && (RACE_NOTES as readonly string[]).includes(value);
+}
 
 export function raceWords(seed: number, setup: RaceSetup): string[] {
   return createWordSource(

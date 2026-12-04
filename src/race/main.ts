@@ -5,11 +5,11 @@ import { awardBadges, type Badge } from "../badges";
 import { loadChromeAccount, showAccount } from "../chrome";
 import { recordRace } from "../profile";
 import { ProfileStore } from "../profile-store";
-import { RACE_CODE, type RoomState, raceWords, type ServerMessage } from "../race-protocol";
+import { RACE_CODE, type RaceNote, type RoomState, raceWords, type ServerMessage } from "../race-protocol";
 import { loadSettings } from "../settings";
 import { RaceRunner } from "./runner";
 import { type CloseReason, RaceSocket } from "./socket";
-import { lobbyView, nameForm, paintTracks, resultsView, startView, tracksView } from "./view";
+import { lobbyView, nameForm, paintRaceNote, paintTracks, resultsView, startView, tracksView } from "./view";
 
 // The race page: wires the socket, the runner and the views together and keeps the room's state.
 
@@ -34,6 +34,7 @@ let progressTimer = 0;
 let recordedRound = 0;
 let earned: Badge[] = [];
 let startedAt = 0;
+const roundNotes = new Map<string, RaceNote>();
 
 const socket = new RaceSocket({ message: receive, close: closed });
 const runner = new RaceRunner({
@@ -104,8 +105,14 @@ function receive(message: ServerMessage): void {
     runner.showOpponent(opponent());
     return;
   }
+  if (message.t === "note") {
+    roundNotes.set(message.id, message.note);
+    paintRaceNote(main, message.id, message.note);
+    return;
+  }
   const previous = room;
   room = message;
+  if (message.phase !== "done") roundNotes.clear();
   if (message.phase === "countdown" && message.seed !== null && previous?.round !== message.round) startRound(message);
   render(previous);
 }
@@ -135,7 +142,7 @@ function render(previous: RoomState | null): void {
   view.dataset.phase = room.phase;
   if (room.phase === "done") {
     recordResult(room);
-    view.append(...resultsView(room, earned, send));
+    view.append(...resultsView(room, earned, send, roundNotes));
   }
   runner.root.hidden = !live;
   runner.racing = room.phase === "racing";
@@ -162,7 +169,15 @@ function render(previous: RoomState | null): void {
 function paint(): void {
   if (!room) return;
   const elapsed = room.phase === "racing" && startedAt > 0 ? performance.now() - startedAt : 0;
-  paintTracks(main, room, runner.words, runner.words.length > 0 ? runner.correctChars : null, elapsed);
+  paintTracks(
+    main,
+    room,
+    runner.words,
+    runner.words.length > 0 ? runner.correctChars : null,
+    elapsed,
+    runner.flowValue,
+    runner.cleanStreak,
+  );
 }
 
 function sendProgress(): void {

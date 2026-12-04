@@ -313,3 +313,29 @@ describe("finishes not counted", () => {
     expect(host.finish).toMatchObject({ place: 1, accuracy: 60 });
   });
 });
+
+describe("post-race quick notes", () => {
+  it("relays allowlisted quick notes to everyone once the race is done", () => {
+    const host = seat("host", HOST_DEVICE);
+    const guest = seat("guest", GUEST_DEVICE);
+    inside.phase = "done";
+    inside.receive(host, JSON.stringify({ t: "note", note: "gg" }));
+    expect(host.socket.sent.at(-1)).toEqual({ t: "note", id: "host", note: "gg" });
+    expect(guest.socket.sent.at(-1)).toEqual({ t: "note", id: "host", note: "gg" });
+
+    inside.receive(guest, JSON.stringify({ t: "note", note: "again?" }));
+    expect(host.socket.sent.at(-1)).toEqual({ t: "note", id: "guest", note: "again?" });
+  });
+
+  it("rejects arbitrary text or notes sent before the race finishes", () => {
+    const host = seat("host", HOST_DEVICE);
+    seat("guest", GUEST_DEVICE);
+    inside.phase = "racing";
+    inside.receive(host, JSON.stringify({ t: "note", note: "gg" }));
+    expect(host.socket.sent.at(-1)).toEqual({ t: "error", code: "not_allowed" });
+
+    inside.phase = "done";
+    inside.receive(host, JSON.stringify({ t: "note", note: "hello world" }));
+    expect(host.socket.sent.at(-1)).toEqual({ t: "error", code: "bad_note" });
+  });
+});

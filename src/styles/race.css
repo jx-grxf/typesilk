@@ -481,10 +481,28 @@ body.racing .page-body.race {
   background: var(--ink);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 150ms linear;
+  transition:
+    transform 150ms linear,
+    box-shadow var(--fade) ease;
 }
 .race-tracks li.you .race-fill {
   background: var(--accent);
+}
+/* subtle flow trail along your progress bar while holding an error-free rhythm */
+.race-tracks li.you.in-flow .race-track {
+  background: color-mix(in srgb, var(--accent) 18%, var(--control-line));
+}
+.race-tracks li.you.in-flow .race-fill {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) calc(var(--flow, 0) * 58%), transparent);
+}
+.race-tracks li.you.in-flow .race-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 28px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 45%, var(--accent)));
+  opacity: calc(var(--flow, 0) * 0.55);
 }
 
 /* ---------- the result ---------- */
@@ -566,6 +584,38 @@ body.racing .page-body.race {
   color: var(--accent);
   font-style: italic;
 }
+.race-quick-reply {
+  margin: 0;
+  padding-top: 10px;
+  border-top: var(--hairline);
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-style: italic;
+}
+.race-quick-reply.fresh {
+  animation: note-pop var(--spring-snappy-ms, 300ms) var(--spring-snappy, ease) both;
+}
+@keyframes note-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.race-quick-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.race-quick-btn {
+  color: var(--muted);
+  font-style: italic;
+}
+.race-quick-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--control-on);
+}
 
 @media (max-width: 720px) {
   .race-start {
@@ -606,5 +656,12 @@ body.racing .page-body.race {
 @media (prefers-reduced-motion: reduce) {
   .race-fill {
     transition: none;
+  }
+  .race-tracks li.you.in-flow .race-fill {
+    box-shadow: none;
+  }
+  .race-tracks li.you.in-flow .race-fill::after,
+  .race-quick-reply.fresh {
+    animation: none;
   }
 }

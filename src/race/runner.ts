@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from "../dom";
+import { eventTime, prefersReducedMotion } from "../dom";
 import { TypingEngine } from "../engine";
 import { FlowMeter } from "../flow";
 import { BACKSPACE, CLEAR_WORD, type RunLog, RunRecorder } from "../replay";
@@ -38,10 +38,20 @@ export class RaceRunner {
   racing = false;
   words: string[] = [];
 
-  constructor(private readonly callbacks: Callbacks) {}
+  constructor(private readonly callbacks: Callbacks) {
+    this.sound.warmUp();
+  }
 
   get correctChars(): number {
     return this.engine?.correctChars ?? 0;
+  }
+
+  get flowValue(): number {
+    return this.flow.value;
+  }
+
+  get cleanStreak(): boolean {
+    return (this.engine?.streak ?? 0) >= 8;
   }
 
   get done(): boolean {
@@ -138,7 +148,7 @@ export class RaceRunner {
   key(event: KeyboardEvent): boolean {
     if (!this.typing) return false;
     if (event.metaKey || (event.ctrlKey && event.key !== "Backspace")) return false;
-    const now = performance.now();
+    const now = eventTime(event);
     if (event.key === "Backspace") {
       event.preventDefault();
       this.typeBackspace(event.ctrlKey || event.altKey, event.code, now);
@@ -151,19 +161,33 @@ export class RaceRunner {
     } else {
       return false;
     }
-    this.kick();
+    this.kick(true);
     return true;
   }
 
-  kick(): void {
-    if (this.rafId !== 0) return;
-    this.lastFrame = performance.now() - 8;
+  kick(immediate = false): void {
+    if (this.rafId !== 0) {
+      if (immediate && this.stage.instantMotion) this.stage.renderNow(this.flow.value);
+      return;
+    }
+    const now = performance.now();
+    if (immediate) {
+      const dt = this.stage.instantMotion ? 0 : 1 / 240;
+      if (dt > 0) this.flow.update(dt);
+      const moving = this.stage.update(dt, this.flow.value);
+      this.lastFrame = now;
+      if (this.racing || moving || !this.flow.settled) {
+        this.rafId = requestAnimationFrame(this.frame);
+      }
+      return;
+    }
+    this.lastFrame = now - 8;
     this.rafId = requestAnimationFrame(this.frame);
   }
 
   private readonly frame = (now: number): void => {
     this.rafId = 0;
-    const dt = Math.min((now - this.lastFrame) / 1000, 1 / 30);
+    const dt = Math.max(0, Math.min((now - this.lastFrame) / 1000, 1 / 30));
     this.lastFrame = now;
     this.flow.update(dt);
     const moving = this.stage.update(dt, this.flow.value);
@@ -183,7 +207,7 @@ export class RaceRunner {
     if (result.kind !== "char") return;
     this.recorder.record(ch, now);
     this.flow.key(now, result.correct, engine.streak);
-    this.sound.key(code);
+    this.sound.key(code, { wrong: !result.correct, streak: engine.streak });
     this.stage.press(!result.correct);
     if (result.extra) this.stage.addExtra(result.wordIndex, ch);
     else if (result.correct) this.stage.markCorrect(result.wordIndex, result.charIndex);
@@ -198,7 +222,7 @@ export class RaceRunner {
     if (result.kind !== "commit") return;
     this.recorder.record(" ", now);
     this.flow.key(now, result.perfect, engine.streak);
-    this.sound.key(code);
+    this.sound.key(code, { streak: engine.streak });
     this.stage.press(!result.perfect);
     this.stage.wordDone(result.wordIndex, result.perfect, result.typedLength);
     if (engine.wordIndex >= this.words.length) return this.finish();
@@ -212,7 +236,7 @@ export class RaceRunner {
     const result = engine.backspace(whole);
     if (result.kind === "ignored") return;
     this.recorder.record(whole ? CLEAR_WORD : BACKSPACE, now);
-    this.sound.key(code);
+    this.sound.key(code, { backspace: true });
     this.stage.press(false);
     const wordLength = engine.word.length;
     if (result.kind === "delete") {

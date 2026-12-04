@@ -5,6 +5,8 @@ import {
   maxChars,
   RACE_CODE,
   RACE_LENGTHS,
+  RACE_NOTES,
+  type RaceNote,
   type RacePlayer,
   type RoomState,
 } from "../race-protocol";
@@ -325,25 +327,52 @@ export function paintTracks(
   words: string[],
   ownChars: number | null,
   elapsedMs: number,
+  ownFlow = 0,
+  cleanStreak = false,
 ): void {
   if (words.length === 0) return;
   const total = maxChars(words);
   for (const player of state.players) {
     const row = container.querySelector<HTMLElement>(`.race-tracks li[data-id="${player.id}"]`);
     if (!row) continue;
-    const chars = player.id === state.you && ownChars !== null ? ownChars : player.chars;
+    const isYou = player.id === state.you;
+    const chars = isYou && ownChars !== null ? ownChars : player.chars;
     const fill = row.querySelector<HTMLElement>(".race-fill");
     if (fill) fill.style.transform = `scaleX(${Math.min(chars / total, 1)})`;
+    if (isYou) {
+      const activeFlow = cleanStreak && ownFlow >= 0.25 && !row.classList.contains("finished");
+      row.classList.toggle("in-flow", activeFlow);
+      row.style.setProperty("--flow", activeFlow ? Math.min(1, ownFlow).toFixed(2) : "0");
+    }
     const speed = row.querySelector<HTMLElement>(".race-live-wpm");
     // a finished player's speed stays where it was at the line instead of sinking with the clock
     if (!speed || row.classList.contains("finished")) continue;
     // the first second swings too wildly to be worth showing, like the test's live stats
     speed.textContent = elapsedMs >= 1000 ? String(Math.round(chars / 5 / (elapsedMs / 60000))) : "0";
-    if (chars >= total - 1) row.classList.add("finished");
+    if (chars >= total - 1) {
+      row.classList.add("finished");
+      row.classList.remove("in-flow");
+    }
   }
 }
 
-export function resultsView(state: RoomState, earned: Badge[], send: Send): HTMLElement[] {
+/** Updates a player's post-race quick note on their result card without rebuilding the view. */
+export function paintRaceNote(container: HTMLElement, playerId: string, note: RaceNote): void {
+  const slot = container.querySelector<HTMLElement>(`.race-result[data-id="${playerId}"] .race-quick-reply`);
+  if (!slot) return;
+  slot.textContent = note;
+  slot.hidden = false;
+  slot.classList.remove("fresh");
+  void slot.offsetWidth;
+  slot.classList.add("fresh");
+}
+
+export function resultsView(
+  state: RoomState,
+  earned: Badge[],
+  send: Send,
+  notes: ReadonlyMap<string, RaceNote> = new Map(),
+): HTMLElement[] {
   const ranked = [...state.players].sort((a, b) => (a.finish?.place ?? 99) - (b.finish?.place ?? 99));
   const winner = ranked.find((p) => p.finish?.place === 1);
   const second = ranked.find((p) => p.finish?.place === 2);
@@ -360,6 +389,7 @@ export function resultsView(state: RoomState, earned: Badge[], send: Send): HTML
   board.setAttribute("aria-label", "result");
   for (const player of ranked) {
     const card = el("article", "race-result");
+    card.dataset.id = player.id;
     card.classList.toggle("you", player.id === state.you);
     card.classList.toggle("winner", player.finish?.place === 1);
     const finish = player.finish;
@@ -391,13 +421,39 @@ export function resultsView(state: RoomState, earned: Badge[], send: Send): HTML
       figure("accuracy", finish ? `${Math.round(finish.accuracy)}%` : "–"),
       figure("time", finish ? (finish.ms / 1000).toFixed(2) : "–", finish ? "s" : ""),
     );
-    card.append(head, figures);
+    const reply = el("p", "race-quick-reply", notes.get(player.id) ?? "");
+    reply.setAttribute("aria-live", "polite");
+    reply.hidden = !notes.has(player.id);
+    card.append(head, figures, reply);
     board.append(card);
   }
   const parts: HTMLElement[] = [headline, board];
   if (ranked.some((p) => p.finish && !p.finish.place)) parts.push(el("p", "race-note", NOT_COUNTED));
   if (earned.length > 0)
     parts.push(el("p", "race-badge", `New badge: ${earned.map((badge) => badge.name).join(", ")}`));
+
+  if (state.players.some((p) => p.id !== state.you)) {
+    const quick = el("div", "race-quick-notes");
+    quick.setAttribute("role", "group");
+    quick.setAttribute("aria-label", "quick note");
+    const mine = notes.get(state.you);
+    const buttons: HTMLButtonElement[] = [];
+    for (const note of RACE_NOTES) {
+      const node = button(
+        note,
+        () => {
+          send({ t: "note", note });
+          for (const other of buttons) other.setAttribute("aria-pressed", String(other === node));
+        },
+        "btn small race-quick-btn",
+      );
+      node.setAttribute("aria-pressed", String(mine === note));
+      buttons.push(node);
+      quick.append(node);
+    }
+    parts.push(quick);
+  }
+
   const go = el("div", "race-go");
   if (state.host === state.you) {
     const rematch = button("", () => send({ t: "rematch" }), "btn primary large");
