@@ -74,10 +74,10 @@ export class Sound {
   private async fetchPack(pack: SoundPack): Promise<Loaded> {
     const decoder = new OfflineAudioContext(1, 1, 44100);
     const { keys, space } = PACKS[pack];
-    const files = Array.from({ length: keys }, (_, i) => `sounds/${pack}/key-${String(i + 1).padStart(3, "0")}.wav`);
+    const files = Array.from({ length: keys }, (_, i) => `/sounds/${pack}/key-${String(i + 1).padStart(3, "0")}.wav`);
     const [decoded, spaceSample] = await Promise.all([
       Promise.all(files.map((file) => decode(decoder, file))),
-      space ? decode(decoder, `sounds/${pack}/space.wav`) : Promise.resolve(null),
+      space ? decode(decoder, `/sounds/${pack}/space.wav`) : Promise.resolve(null),
     ]);
     // the quietest takes are mostly room noise once normalised
     return { keys: decoded.filter((sample) => sample.gain < TARGET_PEAK / MIN_PEAK), space: spaceSample };

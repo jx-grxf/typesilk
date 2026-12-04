@@ -46,7 +46,7 @@ export function registerWords(language: Language, words: string[]): void {
 
 export async function loadWords(language: Language, size: WordListSize): Promise<void> {
   if (effectiveSize(language, size) === "200" || !PUBLISHED[language] || published[language]) return;
-  const response = await fetch(`words/${language}.txt`);
+  const response = await fetch(`/words/${language}.txt`);
   if (!response.ok) return;
   registerWords(language, (await response.text()).split("\n").filter(Boolean));
 }
