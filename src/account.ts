@@ -118,6 +118,18 @@ export async function savePublicProfile(on: boolean): Promise<string | null> {
   }
 }
 
+/** Resolves to an error code, or null once friends see, or no longer see, when this account is online. */
+export async function savePresence(show: boolean): Promise<string | null> {
+  try {
+    const { ok, data } = await post("/api/me/presence", { show });
+    if (!ok) return String(data.error);
+    if (account) account = { ...account, showPresence: show };
+    return null;
+  } catch {
+    return "offline";
+  }
+}
+
 export async function signOut(): Promise<void> {
   await beforeSignOut().catch(() => {});
   await post("/api/logout");

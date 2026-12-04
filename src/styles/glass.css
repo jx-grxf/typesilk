@@ -334,7 +334,7 @@
 }
 
 /* the menus and the palette float over the text, so they are the one place glass always blurs */
-:root:not([data-glass="off"]) :is(.menu, #palette) {
+:root:not([data-glass="off"]) :is(.menu, #palette, .live-notice) {
   border-color: var(--glass-rim);
   background: var(--glass-float);
   -webkit-backdrop-filter: blur(30px) saturate(1.8);
@@ -379,7 +379,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root:not([data-glass="off"]) :is(.menu, #palette, .chrome) {
+  :root:not([data-glass="off"]) :is(.menu, #palette, .live-notice, .chrome) {
     background: var(--bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

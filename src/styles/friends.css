@@ -200,3 +200,15 @@
     grid-column: 2;
   }
 }
+
+/* online: the keyprint's ring lights up and the status leads the line under the name */
+.friend-list li.online .friend-face {
+  border-color: var(--accent);
+}
+.friend-status {
+  color: var(--ink);
+}
+.friend-status:not([hidden])::after {
+  content: " · ";
+  color: var(--muted);
+}

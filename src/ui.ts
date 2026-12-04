@@ -466,9 +466,10 @@ function row(label: string, note: string, control: HTMLElement): HTMLElement {
   return node;
 }
 
-function publicSlot(): HTMLElement {
+/** A control that needs the account, which loads after the panel is built. */
+function accountSlot(id: string): HTMLElement {
   const slot = document.createElement("span");
-  slot.id = "public-profile-slot";
+  slot.id = id;
   slot.className = "public-slot";
   return slot;
 }
@@ -676,7 +677,16 @@ export function buildPanel(
     ),
     row("Volume", "", volume),
     group("Data"),
-    row("Public profile", "off until you turn it on; no per-letter stats, not indexed", publicSlot()),
+    row(
+      "Public profile",
+      "off until you turn it on; no per-letter stats, not indexed",
+      accountSlot("public-profile-slot"),
+    ),
+    row(
+      "Online for friends",
+      "friends see when you're online, typing or racing; hidden, nobody can invite you",
+      accountSlot("presence-slot"),
+    ),
     row("Progress", "clears level, streak and records", resetButton),
   );
   return segments;

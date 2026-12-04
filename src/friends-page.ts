@@ -1,6 +1,7 @@
 import { type Account, currentAccount, loadAccount } from "./account";
 import { avatarNode } from "./avatar";
 import { showAccount } from "./chrome";
+import { raceButton } from "./friend-race";
 import {
   acceptInvite,
   answerFriend,
@@ -15,6 +16,7 @@ import {
 } from "./friends-api";
 import { showFriendsButton } from "./friends-badge";
 import { FRIEND_CODE, type Friend, type FriendRequest, type FriendsView } from "./friends-data";
+import { friendStatus, liveRequests, onLive } from "./live";
 
 const root = document.getElementById("friends")!;
 const status = document.getElementById("friends-status")!;
@@ -109,8 +111,28 @@ function friendMeta(friend: Friend): (HTMLElement | string)[] {
   return parts.flatMap((part, i) => (i === 0 ? [part] : [" · ", part]));
 }
 
+/** The status word, the lit ring and the race button follow the friend's presence without a reload. */
+function paintPresence(row: HTMLElement, friend: Friend): void {
+  const status = friendStatus(friend.username);
+  row.classList.toggle("online", status !== null);
+  const word = row.querySelector<HTMLElement>(".friend-status");
+  if (word) {
+    word.hidden = status === null;
+    word.textContent = status ?? "";
+  }
+  const actions = row.querySelector<HTMLElement>(".friend-actions");
+  const race = actions?.querySelector(".friend-race");
+  if (status && !race) {
+    const button = raceButton(friend, say);
+    button.classList.add("friend-race");
+    actions?.prepend(button);
+  }
+  if (!status && race) race.remove();
+}
+
 function friendRow(friend: Friend): HTMLLIElement {
   const row = el("li");
+  row.dataset.username = friend.username;
   const actions = el("span", "friend-actions");
   actions.append(
     confirmButton("remove", "really? your link changes too", async (node) => {
@@ -125,7 +147,8 @@ function friendRow(friend: Friend): HTMLLIElement {
       await refresh();
     }),
   );
-  row.append(face(friend.username), who(friend, friendMeta(friend), true), actions);
+  row.append(face(friend.username), who(friend, [el("span", "friend-status"), ...friendMeta(friend)], true), actions);
+  paintPresence(row, friend);
   return row;
 }
 
@@ -253,7 +276,14 @@ function addSection(view: FriendsView): HTMLElement {
   return section("Add a friend", null, form, error, link);
 }
 
+let shown: FriendsView | null = null;
+
 function render(view: FriendsView): void {
+  shown = view;
+  // a list that changes underneath keeps what was being typed into the add field
+  const typing = root.querySelector<HTMLInputElement>("input");
+  const draft = typing?.value ?? "";
+  const focused = typing !== null && document.activeElement === typing;
   const parts: HTMLElement[] = [];
   if (view.incoming.length > 0) {
     const list = el("ul", "friend-list");
@@ -274,6 +304,9 @@ function render(view: FriendsView): void {
     parts.push(section("Sent", view.outgoing.length, list));
   }
   root.replaceChildren(...parts);
+  const input = root.querySelector<HTMLInputElement>("input");
+  if (input && draft) input.value = draft;
+  if (input && focused) input.focus();
   const badge = document.querySelector<HTMLAnchorElement>(".site-friends");
   if (badge) showFriendsButton(badge, currentAccount(), view.incoming.length);
 }
@@ -384,5 +417,17 @@ async function boot(): Promise<void> {
   if (!code) say("");
   render(view);
 }
+
+onLive((change) => {
+  if (!shown) return;
+  if (change === "presence") {
+    for (const row of root.querySelectorAll<HTMLElement>(".friend-list li[data-username]")) {
+      const friend = shown.friends.find((other) => other.username === row.dataset.username);
+      if (friend) paintPresence(row, friend);
+    }
+  }
+  // a new request or friend shows up without a reload; the count alone can't say who it is
+  if (change === "friends" || (change === "requests" && liveRequests() !== shown.incoming.length)) void refresh();
+});
 
 void boot();

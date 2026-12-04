@@ -3,11 +3,13 @@ import "../styles/typing.css";
 import { currentAccount, loadAccount } from "../account";
 import { awardBadges, type Badge } from "../badges";
 import { loadChromeAccount, showAccount } from "../chrome";
+import { onLive, setLiveStatus } from "../live";
 import { recordRace } from "../profile";
 import { ProfileStore } from "../profile-store";
 import { RACE_CODE, type RaceNote, type RoomState, raceWords, type ServerMessage } from "../race-protocol";
 import { loadSettings } from "../settings";
 import { browserStorage } from "../storage";
+import { friendsOnlineView, inviteLine } from "./friends-online";
 import { RaceRunner } from "./runner";
 import { type CloseReason, RaceSocket } from "./socket";
 import { lobbyView, nameForm, paintRaceNote, paintTracks, resultsView, startView, tracksView } from "./view";
@@ -81,6 +83,7 @@ function connect(code: string, name: string | null): void {
 
 function closed(reason: CloseReason): void {
   clearInterval(progressTimer);
+  setLiveStatus("online");
   if (reason === "removed") {
     room = null;
     main.querySelectorAll(".race-view").forEach((node) => node.remove());
@@ -135,7 +138,10 @@ function render(previous: RoomState | null): void {
   view.className = "race-view";
   const send = socket.send.bind(socket);
   if (room.phase === "lobby") view.append(...lobbyView(room, send));
+  const invited = room.phase === "lobby" ? inviteLine(room) : null;
+  if (invited) view.append(invited);
   const live = room.phase === "countdown" || room.phase === "racing";
+  setLiveStatus(live ? "racing" : "online");
   if (live) {
     view.append(tracksView(room, send));
     queueMicrotask(paint);
@@ -227,8 +233,10 @@ async function boot(): Promise<void> {
   await document.fonts.ready;
   const code = (location.pathname.split("/")[2] ?? "").toUpperCase();
   if (!RACE_CODE.test(code)) {
-    status.before(startView(setStatus));
-    void loadChromeAccount();
+    const start = startView(setStatus);
+    status.before(start);
+    await loadChromeAccount();
+    if (currentAccount()?.username) start.append(friendsOnlineView(setStatus));
     return;
   }
   document.title = `Race ${code} | typesilk`;
@@ -241,5 +249,9 @@ async function boot(): Promise<void> {
   }
   askName(code);
 }
+
+onLive((change) => {
+  if (change === "outgoing" && room?.phase === "lobby") render(room);
+});
 
 void boot();

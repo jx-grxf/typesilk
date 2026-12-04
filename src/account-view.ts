@@ -3,6 +3,7 @@ import {
   deleteAccount,
   PROVIDER_NAMES,
   saveNames,
+  savePresence,
   savePublicProfile,
   signInProviders,
   signOut,
@@ -10,6 +11,7 @@ import {
 } from "./account";
 import { avatarNode } from "./avatar";
 import type { RunLog } from "./replay";
+import { toggleWord } from "./ui";
 import type { Language } from "./words";
 
 const NAME_ERRORS: Record<string, string> = {
@@ -334,6 +336,19 @@ export function publicProfileControls(): HTMLElement[] {
 /** The settings row's control; the panel is built before the account loads, so it's filled in here. */
 export function renderPublicProfileSlot(slot: HTMLElement): void {
   slot.replaceChildren(...publicProfileControls());
+}
+
+/** Whether friends see this account online. On by default; turning it off also stops race invites. */
+export function renderPresenceSlot(slot: HTMLElement): void {
+  const user = currentAccount();
+  if (!user) return slot.replaceChildren(linkButton("sign in first", () => openSignIn()));
+  if (!user.username) return slot.replaceChildren(linkButton("pick a name first", () => openNames()));
+  const toggle = toggleWord("visible", user.showPresence, (show) => {
+    void savePresence(show).then((code) => {
+      if (code) toggle.setAttribute("aria-pressed", String(!show));
+    });
+  });
+  slot.replaceChildren(toggle);
 }
 
 /** The row on the profile page: how to sign in, or who you are and how to leave. */

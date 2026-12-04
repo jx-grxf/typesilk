@@ -20,6 +20,7 @@ import {
   openNames,
   openSignIn,
   openVisibility,
+  renderPresenceSlot,
   renderPublicProfileSlot,
 } from "./account-view";
 import { awardBadges } from "./badges";
@@ -31,6 +32,8 @@ import { takeInvite } from "./friends-api";
 import { showFriendsButton } from "./friends-badge";
 import { followPointer } from "./glass";
 import { listenForKeys } from "./keyboard";
+import { startLive } from "./live";
+import { mountLiveNotice } from "./live-notice";
 import { closeMenus } from "./menu";
 import { Palette } from "./palette";
 import { levelOf } from "./profile";
@@ -299,6 +302,8 @@ async function boot(): Promise<void> {
 
 function renderAccountChrome(): void {
   const user = currentAccount();
+  startLive(user);
+  mountLiveNotice();
   showFriendsButton($<HTMLAnchorElement>("friends-button"), user, friendRequestCount());
   const button = $("profile-button");
   fillAvatar(button.querySelector<HTMLElement>(".mini-avatar")!);
@@ -307,6 +312,7 @@ function renderAccountChrome(): void {
     user?.displayName ?? user?.username ?? "your profile";
   profilePage.refresh();
   renderPublicProfileSlot($("public-profile-slot"));
+  renderPresenceSlot($("presence-slot"));
   if (settings.mode === "daily") prepareTicket(dailyNumber(), settings.language);
   session.prefetchRanked();
 }

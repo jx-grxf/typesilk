@@ -3,6 +3,8 @@ import { avatarNode } from "./avatar";
 import { dailyNumber } from "./daily-number";
 import { showFriendsButton } from "./friends-badge";
 import { followPointer } from "./glass";
+import { startLive } from "./live";
+import { mountLiveNotice } from "./live-notice";
 
 // Runtime half of the subpage chrome. The links come from site-nav.ts at build time; this fills
 // the account slot so a signed-in visitor sees who they are on /daily, /race and /u/name.
@@ -19,6 +21,8 @@ function slot(): HTMLAnchorElement | null {
 
 /** Shows the account's keyprint and name in the nav, or nothing when signed out. */
 export function showAccount(account: Account | null): void {
+  startLive(account);
+  mountLiveNotice();
   const link = slot();
   if (!link) return;
   const friends = document.querySelector<HTMLAnchorElement>(".site-friends");
