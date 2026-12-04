@@ -6,7 +6,12 @@ export type SessionUser = { id: string; username: string | null; display_name: s
 
 const SESSION_COOKIE = "__Host-typesilk_session";
 const OAUTH_COOKIE = "__Host-typesilk_oauth";
-const SESSION_SECONDS = 30 * 24 * 3600;
+// "stay signed in" lasts a year from the last visit; without it the cookie ends with the browser,
+// and the server lets the session go after twelve idle hours, since some browsers restore such cookies
+const REMEMBER_SECONDS = 365 * 24 * 3600;
+const BROWSER_SECONDS = 12 * 3600;
+// a renewal writes to D1, so a session is renewed at most once a day, or once an hour without the choice
+const RENEW_AFTER_SECONDS = { remembered: 24 * 3600, browser: 3600 };
 const OAUTH_SECONDS = 600;
 
 async function pkceChallenge(verifier: string): Promise<string> {
@@ -52,7 +57,38 @@ export async function currentUser(request: Request, env: Env): Promise<SessionUs
   return user;
 }
 
-function startLogin(provider: Provider, request: Request, env: Env, verifier: string, challenge: string): Response {
+const sessionSeconds = (remember: boolean): number => (remember ? REMEMBER_SECONDS : BROWSER_SECONDS);
+
+/**
+ * Pushes the session's end out again, so a remembered sign-in lasts as long as the visits keep
+ * coming. Returns the cookie to send along, or null when nothing needed renewing.
+ */
+export async function renewSession(request: Request, env: Env, now = Date.now()): Promise<string | null> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const hash = await sha256(token);
+  const session = await env.DB.prepare("SELECT expires_at, remember FROM sessions WHERE token_hash = ?")
+    .bind(hash)
+    .first<{ expires_at: number; remember: number }>();
+  if (!session || session.expires_at <= now) return null;
+  const remember = session.remember === 1;
+  const seconds = sessionSeconds(remember);
+  const renewAfter = remember ? RENEW_AFTER_SECONDS.remembered : RENEW_AFTER_SECONDS.browser;
+  if (session.expires_at - now > (seconds - renewAfter) * 1000) return null;
+  await env.DB.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?")
+    .bind(now + seconds * 1000, hash)
+    .run();
+  return cookie(SESSION_COOKIE, token, remember ? seconds : null);
+}
+
+function startLogin(
+  provider: Provider,
+  request: Request,
+  env: Env,
+  verifier: string,
+  challenge: string,
+  remember: boolean,
+): Response {
   const state = randomToken();
   const redirectUri = `${new URL(request.url).origin}/api/auth/${provider}/callback`;
   const target =
@@ -77,7 +113,7 @@ function startLogin(provider: Provider, request: Request, env: Env, verifier: st
     headers: {
       Location: target.toString(),
       "Cache-Control": "no-store",
-      "Set-Cookie": cookie(OAUTH_COOKIE, `${provider}.${state}.${verifier}`, OAUTH_SECONDS),
+      "Set-Cookie": cookie(OAUTH_COOKIE, `${provider}.${state}.${verifier}.${remember ? 1 : 0}`, OAUTH_SECONDS),
     },
   });
 }
@@ -136,9 +172,12 @@ async function finishLogin(provider: Provider, request: Request, env: Env): Prom
     return new Response(null, { status: 302, headers });
   };
   const code = url.searchParams.get("code");
-  if (stored.length !== 3 || stored[0] !== provider || !code || stored[1] !== url.searchParams.get("state")) {
+  // a sign-in started before the choice existed carries three parts and stays signed in
+  const shapeOk = stored.length === 3 || stored.length === 4;
+  if (!shapeOk || stored[0] !== provider || !code || stored[1] !== url.searchParams.get("state")) {
     return home("?signin=failed");
   }
+  const remember = stored[3] !== "0";
   let identity: Awaited<ReturnType<typeof fetchIdentity>> = null;
   try {
     identity = await fetchIdentity(provider, code, stored[2]!, `${url.origin}${url.pathname}`, env);
@@ -178,15 +217,16 @@ async function finishLogin(provider: Provider, request: Request, env: Env): Prom
   const token = randomToken();
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND expires_at < ?").bind(userId, now),
-    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(
+    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, remember) VALUES (?, ?, ?, ?)").bind(
       await sha256(token),
       userId,
-      now + SESSION_SECONDS * 1000,
+      now + sessionSeconds(remember) * 1000,
+      remember ? 1 : 0,
     ),
   ]);
   const suggestion =
     !known && identity.login ? `?signin=new&name=${encodeURIComponent(identity.login)}` : !known ? "?signin=new" : "";
-  return home(suggestion, [cookie(SESSION_COOKIE, token, SESSION_SECONDS)]);
+  return home(suggestion, [cookie(SESSION_COOKIE, token, remember ? REMEMBER_SECONDS : null)]);
 }
 
 export function clearSession(): Record<string, string> {
@@ -197,7 +237,7 @@ export function sessionToken(request: Request): string | null {
   return readCookie(request, SESSION_COOKIE);
 }
 
-/** GET /api/auth/:provider starts a sign-in, GET /api/auth/:provider/callback ends it. */
+/** GET /api/auth/:provider starts a sign-in (?stay=0 for one that ends with the browser), GET /api/auth/:provider/callback ends it. */
 export async function handleAuth(
   request: Request,
   env: Env,
@@ -207,5 +247,6 @@ export async function handleAuth(
   if (!enabledProviders(env).includes(provider)) return null;
   if (callback) return finishLogin(provider, request, env);
   const verifier = randomToken();
-  return startLogin(provider, request, env, verifier, await pkceChallenge(verifier));
+  const remember = new URL(request.url).searchParams.get("stay") !== "0";
+  return startLogin(provider, request, env, verifier, await pkceChallenge(verifier), remember);
 }

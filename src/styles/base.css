@@ -27,11 +27,20 @@ body {
     background-color var(--theme) ease,
     color var(--theme) ease,
     opacity 400ms ease;
+  /* a script that dies before it boots must not leave a blank window: the page shows anyway */
+  animation: reveal 0s 4s forwards;
   -webkit-font-smoothing: antialiased;
 }
 
 body.ready {
   opacity: 1;
+  /* Chromium makes an element with an opacity animation a backdrop root, which kills every glass blur inside */
+  animation: none;
+}
+@keyframes reveal {
+  to {
+    opacity: 1;
+  }
 }
 body.focus:not(.pointer-awake) {
   cursor: none;

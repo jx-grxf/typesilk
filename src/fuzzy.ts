@@ -21,6 +21,10 @@ export function fuzzyScore(query: string, text: string): number | null {
     previous = index;
     from = index + 1;
   }
+  // the query typed out as it stands beats any scatter of its letters, most of all at a word's start
+  const phrase = query.trim().toLowerCase();
+  const at = t.indexOf(phrase);
+  if (at >= 0) score += at === 0 || /[\s:/-]/.test(t[at - 1] ?? "") ? 20 : 10;
   return score - t.length * 0.01;
 }
 

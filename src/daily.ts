@@ -1,13 +1,7 @@
 import { createWordSource, type Language } from "./words";
 
-const FIRST_DAILY = Date.UTC(2026, 10, 1);
+export { dailyNumber } from "./daily-number";
 export const DAILY_WORDS = 40;
-
-/** Daily #1 was 1 November 2026; the number follows the calendar day of the reader's own timezone. */
-export function dailyNumber(date = new Date()): number {
-  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  return Math.floor((day - FIRST_DAILY) / 86400000) + 1;
-}
 
 /** Small seeded generator, so every reader gets the same words for the same day. */
 export function mulberry32(seed: number): () => number {

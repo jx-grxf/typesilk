@@ -56,6 +56,7 @@ if (requestedLanguage && Object.hasOwn(LANGUAGES, requestedLanguage)) {
   saveSettings(settings);
 }
 if (entryParams.get("mode") === "daily") {
+  if (settings.mode !== "daily") settings.lastMode = settings.mode;
   settings.mode = "daily";
   saveSettings(settings);
 }
@@ -167,6 +168,7 @@ function applySettings(): void {
 }
 
 function change(patch: Partial<Settings>): void {
+  if (patch.mode === "daily" && settings.mode !== "daily") patch = { ...patch, lastMode: settings.mode };
   if (patch.mode === "custom" && settings.customText.trim() === "" && !("customText" in patch)) customText.open();
   Object.assign(settings, patch);
   saveSettings(settings);
@@ -225,6 +227,10 @@ window.addEventListener("resize", () => {
   session.remeasure();
 });
 
+// "type" leaves the daily for the mode from before it; the logo and the profile's back link don't
+$("type-link").addEventListener("click", () => {
+  if (settings.mode === "daily") change({ mode: settings.lastMode });
+});
 $("daily-link").addEventListener("click", (event) => {
   (event.currentTarget as HTMLElement).blur();
   if (settings.mode === "daily") void session.restart();
@@ -273,7 +279,6 @@ async function boot(): Promise<void> {
   segments.forEach((seg) => seg.sync());
   session.newTest();
   if (location.pathname === "/me") profilePage.show(false);
-  document.body.classList.add("ready");
 }
 
 function renderAccountChrome(): void {
@@ -306,7 +311,8 @@ store.onChange(() => {
 onBeforeSignOut(() => store.flush());
 onAccountDeleted(() => store.release());
 
-void boot();
+// a boot that fails part way still shows the page, and the error still reaches the console
+void boot().finally(() => document.body.classList.add("ready"));
 onAccountChange(() => {
   syncAccount();
   renderAccountChrome();

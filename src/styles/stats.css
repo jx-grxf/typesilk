@@ -4,6 +4,34 @@
   margin-top: var(--space-3);
 }
 
+/* the average and the median lead the page, set as large as the test's own text */
+.stats-speed {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.stats-speed dt {
+  font-size: var(--text-label);
+  font-style: italic;
+  color: var(--muted);
+}
+.stats-speed dd {
+  margin: 0;
+  font-size: clamp(3.4rem, 12vw, 6rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.stats-speed dd small {
+  margin-left: 0.2em;
+  color: var(--muted);
+  font-size: var(--text-lead);
+  font-style: italic;
+  letter-spacing: 0;
+}
+
 .stats-figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -168,4 +196,15 @@
   .stats-share {
     font-size: 21px;
   }
+}
+
+/* how the numbers come about, readable without the API behind the page */
+.stats-about {
+  margin-top: var(--space-4);
+}
+.stats-about p {
+  max-width: 62ch;
+}
+.stats-about p + p {
+  margin-top: var(--space-2);
 }

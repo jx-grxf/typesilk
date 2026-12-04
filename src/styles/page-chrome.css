@@ -14,10 +14,12 @@ button {
   cursor: pointer;
 }
 
+/* the same height as the app's top bar, whose chip sets it, so logo and nav stay put between pages */
 .page-head {
   align-items: center;
   flex-wrap: wrap;
   row-gap: 12px;
+  min-height: calc(var(--tap) + 8px + 36px);
   padding: 18px 0;
 }
 .page-head .logo {
@@ -26,6 +28,12 @@ button {
 }
 .page-head .logo:hover {
   color: var(--accent);
+}
+/* a phone can't take the test without a keyboard, as in the app, and the track needs the room */
+@media (max-width: 560px) {
+  .site-nav a[data-today] {
+    display: none;
+  }
 }
 .page-head .site-nav {
   display: inline-flex;
@@ -59,8 +67,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: calc(var(--tap) + 4px);
-  padding: 3px 16px 3px 3px;
+  min-height: calc(var(--tap) + 8px);
+  padding: 4px 16px 4px 4px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-pill);
   background: var(--control);

@@ -2,6 +2,7 @@ import { avatarNode } from "./avatar";
 import { loadChromeAccount } from "./chrome";
 import { dailyNumber } from "./daily";
 import { RANKED_LENGTHS, type RankedMode, type RankedSetup, rankedSetup } from "./ranked";
+import { browserStorage } from "./storage";
 import { SETTINGS_KEY } from "./themes";
 import { LANGUAGES, type Language } from "./words";
 
@@ -18,7 +19,7 @@ type StoredSettings = { language?: string; mode?: string; time?: number; count?:
 
 function storedSettings(): StoredSettings {
   try {
-    return JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}") as StoredSettings;
+    return JSON.parse(browserStorage.getItem(SETTINGS_KEY) ?? "{}") as StoredSettings;
   } catch (error) {
     console.warn("settings unreadable", error);
     return {};
@@ -166,6 +167,12 @@ function fadeOverflow(nav: HTMLElement): void {
   };
   nav.addEventListener("scroll", update, { passive: true });
   new ResizeObserver(update).observe(nav);
+  // a chosen option past the edge of a narrow track would be invisible, so the track starts at it
+  const current = nav.querySelector<HTMLElement>("[aria-current]");
+  if (current && nav.scrollWidth > nav.clientWidth) {
+    const offset = current.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset - (nav.clientWidth - current.offsetWidth) / 2;
+  }
   update();
 }
 

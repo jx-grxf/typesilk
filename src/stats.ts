@@ -23,8 +23,9 @@ export type CommunityStats = {
     activeToday: number;
   };
   fastest: { today: Highlight | null; allTime: Highlight | null };
+  speed: { average: number | null; median: number | null };
   distribution: { bucket: string; runs: number }[];
-  languages: { language: string; runs: number }[];
+  languages: { language: string; runs: number; average: number }[];
   missedKeys: { key: string; presses: number; missRate: number }[];
 };
 
@@ -58,6 +59,22 @@ function section(title: string, ...children: Node[]): HTMLElement {
 /** "1 verified run", "2 verified runs": the noun follows the count. */
 export function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
+}
+
+/** The page's answer: how fast people type here, as the mean and the middle run. */
+function speed(stats: CommunityStats): HTMLElement {
+  const list = el("dl", "stats-speed");
+  for (const [label, value] of [
+    ["average", stats.speed.average],
+    ["median", stats.speed.median],
+  ] as const) {
+    const item = el("div");
+    const figure = el("dd", "", value === null ? "–" : String(Math.round(value)));
+    if (value !== null) figure.append(el("small", "", "wpm"));
+    item.append(el("dt", "", label), figure);
+    list.append(item);
+  }
+  return list;
 }
 
 function figures(totals: CommunityStats["totals"]): HTMLElement {
@@ -167,7 +184,7 @@ function barRows(rows: { label: string; value: number; text: string }[], classNa
 }
 
 function render(stats: CommunityStats): HTMLElement[] {
-  const parts: HTMLElement[] = [figures(stats.totals)];
+  const parts: HTMLElement[] = [speed(stats), figures(stats.totals)];
   parts.push(section("Fastest", fastest(stats)));
   const runs = stats.distribution.reduce((sum, row) => sum + row.runs, 0);
   parts.push(
@@ -199,7 +216,7 @@ function render(stats: CommunityStats): HTMLElement[] {
             stats.languages.map((row) => ({
               label: row.language,
               value: row.runs,
-              text: share(row.runs, languageRuns),
+              text: `${share(row.runs, languageRuns)} · ${Math.round(row.average)} wpm`,
             })),
             "stats-languages",
           ),
