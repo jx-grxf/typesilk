@@ -245,10 +245,14 @@ test("a pasted race link becomes the room code", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
-  /** Nothing on the page may be wider than the screen. */
+  /**
+   * Nothing on the page may be wider than the screen. A phone widens its layout viewport to fit
+   * wide content, so the page is measured against the screen's width, not against innerWidth.
+   */
   async function fitsTheScreen(page: Page): Promise<void> {
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    const width = page.viewportSize()!.width;
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(width);
   }
 
   test("home explains the keyboard and still reaches the rest of the site", async ({ page }) => {
