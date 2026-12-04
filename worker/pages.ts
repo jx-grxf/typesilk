@@ -10,10 +10,25 @@ type Page = {
   withHeaders?: (request: Request, response: Response) => Promise<void>;
 };
 
+// the same as public/_headers, which a page the worker builds a new response for doesn't pass through
+const PAGE_HEADERS: [string, string][] = [
+  ["Referrer-Policy", "strict-origin-when-cross-origin"],
+  ["X-Content-Type-Options", "nosniff"],
+  ["X-Frame-Options", "DENY"],
+  ["Strict-Transport-Security", "max-age=31536000; includeSubDomains"],
+  ["Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"],
+];
+
+function pageResponse(page: Response, status: number): Response {
+  const response = new Response(page.body, { status, headers: page.headers });
+  for (const [name, value] of PAGE_HEADERS) response.headers.set(name, value);
+  return response;
+}
+
 /** The site's 404 page with a real 404 status, so crawlers and link checkers see the miss. */
 async function notFound(request: Request, env: Env, url: URL): Promise<Response> {
   const page = await env.ASSETS.fetch(new Request(new URL("/404", url), request));
-  return new Response(page.body, { status: 404, headers: page.headers });
+  return pageResponse(page, 404);
 }
 
 /**
@@ -31,7 +46,7 @@ function servePage({ pattern, asset, exists, withHeaders }: Page) {
       env.ASSETS.fetch(new Request(new URL(asset, url), request)),
       exists ? exists(request, env, url) : Promise.resolve(true),
     ]);
-    const response = new Response(page.body, { status: found ? page.status : 404, headers: page.headers });
+    const response = pageResponse(page, found ? page.status : 404);
     await withHeaders?.(request, response);
     return response;
   };

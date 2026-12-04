@@ -138,6 +138,8 @@ describe("routing", () => {
   it("serves a missing or private profile's page with a 404, and a public one with a 200", async () => {
     const missing = await open("/u/nobody-here");
     expect(missing.status).toBe(404);
+    expect(missing.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(missing.headers.get("X-Frame-Options")).toBe("DENY");
     expect(missing.headers.get("X-Robots-Tag")).toBe("noindex");
     expect(await missing.text()).toBe("profile page");
     expect((await open("/u/someone")).status).toBe(404);
