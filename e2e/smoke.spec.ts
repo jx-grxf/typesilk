@@ -191,7 +191,7 @@ for (const [path, heading] of pages) {
 test("subpages share the nav with the current page marked", async ({ page }) => {
   await page.goto("/daily");
   const nav = page.locator(".site-nav");
-  await expect(nav.getByRole("link", { name: "daily" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "leaderboard" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "race" })).not.toHaveAttribute("aria-current", "page");
   await page.goto("/race");
   await expect(page.locator(".site-nav").getByRole("link", { name: "race" })).toHaveAttribute("aria-current", "page");

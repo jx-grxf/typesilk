@@ -159,6 +159,23 @@
   color: var(--ink);
 }
 
+.nav-short {
+  display: none;
+}
+/* a phone gets shorter names and tighter pills, so the track fits in 320 px */
+@media (max-width: 400px) {
+  .nav-pills > :is(a, button),
+  .site-nav > a:not(.site-account) {
+    padding: 0 10px;
+  }
+  .nav-full {
+    display: none;
+  }
+  .nav-short {
+    display: inline;
+  }
+}
+
 /* an accent dot for something waiting for you, like today's daily before you typed it */
 .live-dot {
   flex: none;
