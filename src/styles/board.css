@@ -130,12 +130,6 @@
 }
 
 @media (max-width: 520px) {
-  .board-languages {
-    flex-wrap: nowrap;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
   .board-languages a {
     padding: 0 12px;
   }
@@ -188,6 +182,50 @@
 .board-languages[hidden] {
   display: none;
 }
-.board-languages + .board-languages {
+/* the setups sit right under the languages; a hidden row of setups leaves the full gap to the button */
+.board-languages:not([hidden]) + .board-languages {
   margin-top: var(--space-1);
+}
+.board-columns[hidden] {
+  display: none;
+}
+/* nobody yet, or no board: one quiet line between hairlines instead of an empty table */
+.board-status.empty {
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: var(--hairline);
+  border-bottom: var(--hairline);
+  font-style: italic;
+}
+.board-kinds a,
+.board-languages a {
+  white-space: nowrap;
+  flex: none;
+}
+
+/* on a phone the tabs keep one line each and scroll sideways, fading out where there are more */
+@media (max-width: 520px) {
+  .board-kinds,
+  .board-languages {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  :is(.board-kinds, .board-languages)::-webkit-scrollbar {
+    display: none;
+  }
+  :is(.board-kinds, .board-languages)[data-fade="end"] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  :is(.board-kinds, .board-languages)[data-fade="start"] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 36px);
+    mask-image: linear-gradient(to right, transparent, #000 36px);
+  }
+  :is(.board-kinds, .board-languages)[data-fade="both"] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  }
 }

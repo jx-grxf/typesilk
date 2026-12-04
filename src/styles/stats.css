@@ -48,6 +48,10 @@
   border-bottom: var(--hairline);
   font-variant-numeric: tabular-nums;
 }
+/* like the figures: the next section's rule closes a list, so its last row draws none of its own */
+#stats > section:not(:last-child) .stats-rows li:last-child {
+  border-bottom: 0;
+}
 .stats-label {
   font-style: italic;
   color: var(--muted);

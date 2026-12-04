@@ -66,6 +66,7 @@ function render(root: HTMLElement, data: PublicProfile): void {
       buildChart(data.recent, {
         title: "Speed over the latest runs",
         description: "Words per minute of each recent run, oldest first",
+        average: "average of these runs",
         tick: (i) => `#${i + 1}`,
         point: (i) => `run ${i + 1}`,
       }),
