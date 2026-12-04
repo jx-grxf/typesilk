@@ -51,6 +51,7 @@ export async function joinRace(request: Request, env: Env, url: URL, code: strin
       "X-Race-Name": encodeURIComponent(name),
       "X-Race-Device": device.hash,
       "X-Race-User": user?.id ?? "",
+      "X-Race-Username": user?.username ?? "",
     },
   });
   const response = await roomOf(env, code).fetch(forward);

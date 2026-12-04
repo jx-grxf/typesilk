@@ -1,0 +1,353 @@
+import { type Account, currentAccount, loadAccount } from "./account";
+import { avatarNode } from "./avatar";
+import { showAccount } from "./chrome";
+import {
+  acceptInvite,
+  answerFriend,
+  askFriend,
+  friendError,
+  inviteOwner,
+  loadFriends,
+  newInviteCode,
+  rememberInvite,
+  removeFriend,
+  withdrawFriend,
+} from "./friends-api";
+import { FRIEND_CODE, type Friend, type FriendRequest, type FriendsView } from "./friends-data";
+
+const root = document.getElementById("friends")!;
+const status = document.getElementById("friends-status")!;
+const FLAME =
+  '<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1c.6 3.2 3.4 4.9 4.9 7.8 1.6 3.2.4 7.9-4.9 9.7-5.3-1.8-6.5-6.5-4.9-9.7.7 1.6 1.8 2.4 2.9 2.6C5.2 8.4 6.3 4.2 8 1z"/></svg>';
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function button(label: string, onClick: (node: HTMLButtonElement) => void, className = "btn"): HTMLButtonElement {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", () => onClick(node));
+  return node;
+}
+
+/** A button that asks once more before it does something that can't be taken back. */
+function confirmButton(label: string, ask: string, run: (node: HTMLButtonElement) => void): HTMLButtonElement {
+  let armed = 0;
+  return button(
+    label,
+    (node) => {
+      if (armed) {
+        clearTimeout(armed);
+        armed = 0;
+        node.textContent = label;
+        run(node);
+        return;
+      }
+      node.textContent = ask;
+      armed = window.setTimeout(() => {
+        armed = 0;
+        node.textContent = label;
+      }, 3000);
+    },
+    "btn quiet small",
+  );
+}
+
+function face(username: string): HTMLElement {
+  const node = el("span", "friend-face");
+  node.setAttribute("aria-hidden", "true");
+  node.append(avatarNode(username));
+  return node;
+}
+
+const nameOf = (person: { username: string; displayName: string | null }): string =>
+  person.displayName ?? person.username;
+
+function say(text: string): void {
+  status.textContent = text;
+}
+
+function codeFromPath(): string | null {
+  const code = location.pathname.split("/")[2]?.toUpperCase() ?? "";
+  return FRIEND_CODE.test(code) ? code : null;
+}
+
+function who(person: { username: string; displayName: string | null }, meta: string | HTMLElement[]): HTMLElement {
+  const box = el("span", "friend-who");
+  const link = el("a", "", nameOf(person));
+  link.href = `/u/${person.username}`;
+  const small = el("small");
+  if (typeof meta === "string") small.textContent = meta;
+  else small.append(...meta);
+  box.append(link, small);
+  return box;
+}
+
+function friendMeta(friend: Friend): (HTMLElement | string)[] {
+  const parts: (HTMLElement | string)[] = [];
+  if (friend.card) parts.push(`level ${friend.card.level}`);
+  if (friend.streak > 0) {
+    const streak = el("span", "friend-streak");
+    streak.innerHTML = FLAME;
+    streak.append(` ${friend.streak} ${friend.streak === 1 ? "day" : "days"} together`);
+    parts.push(streak);
+  }
+  if (friend.wins + friend.losses > 0) parts.push(`${friend.wins}–${friend.losses} in races`);
+  if (parts.length === 0) parts.push(friend.username);
+  return parts.flatMap((part, i) => (i === 0 ? [part] : [" · ", part]));
+}
+
+function friendRow(friend: Friend): HTMLLIElement {
+  const row = el("li");
+  const actions = el("span", "friend-actions");
+  actions.append(
+    confirmButton("remove", "really?", async (node) => {
+      node.disabled = true;
+      const result = await removeFriend(friend.username);
+      if (!result.ok) {
+        node.disabled = false;
+        say(friendError(result.error));
+        return;
+      }
+      say(`${nameOf(friend)} is no longer a friend.`);
+      await refresh();
+    }),
+  );
+  row.append(face(friend.username), who(friend, friendMeta(friend) as HTMLElement[]), actions);
+  return row;
+}
+
+function requestRow(request: FriendRequest): HTMLLIElement {
+  const row = el("li");
+  const actions = el("span", "friend-actions");
+  const answer = async (accept: boolean): Promise<void> => {
+    for (const node of actions.querySelectorAll("button")) node.disabled = true;
+    const result = await answerFriend(request.username, accept);
+    if (!result.ok) {
+      say(friendError(result.error));
+      for (const node of actions.querySelectorAll("button")) node.disabled = false;
+      return;
+    }
+    say(accept ? `You and ${nameOf(request)} are friends now.` : `Declined ${nameOf(request)}.`);
+    await refresh();
+  };
+  actions.append(
+    button("accept", () => void answer(true), "btn small"),
+    button("decline", () => void answer(false), "btn quiet small"),
+  );
+  row.append(face(request.username), who(request, "wants to be friends"), actions);
+  return row;
+}
+
+function sentRow(request: FriendRequest): HTMLLIElement {
+  const row = el("li");
+  const actions = el("span", "friend-actions");
+  actions.append(
+    button(
+      "take back",
+      async (node) => {
+        node.disabled = true;
+        await withdrawFriend(request.username);
+        await refresh();
+      },
+      "btn quiet small",
+    ),
+  );
+  row.append(face(request.username), who(request, "hasn't answered yet"), actions);
+  return row;
+}
+
+function section(title: string, count: number | null, ...children: HTMLElement[]): HTMLElement {
+  const box = el("section", "friends-section");
+  const head = el("h2", "", title);
+  if (count !== null) head.append(" ", el("small", "", String(count)));
+  box.append(head, ...children);
+  return box;
+}
+
+function addSection(view: FriendsView): HTMLElement {
+  const form = el("form", "friends-add");
+  const input = el("input");
+  input.name = "username";
+  input.placeholder = "their username";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.setAttribute("autocapitalize", "none");
+  input.setAttribute("aria-label", "Username");
+  input.maxLength = 20;
+  const send = el("button", "btn", "Send request");
+  send.type = "submit";
+  const error = el("p", "friends-add-error");
+  error.setAttribute("role", "alert");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = input.value.trim().replace(/^@/, "");
+    if (!name) return;
+    send.disabled = true;
+    error.textContent = "";
+    const result = await askFriend(name);
+    send.disabled = false;
+    if (!result.ok) {
+      error.textContent = friendError(result.error);
+      return;
+    }
+    input.value = "";
+    say(result.data.status === "friends" ? `You and ${name} are friends now.` : `Request sent to ${name}.`);
+    await refresh();
+  });
+  form.append(input, send);
+
+  const url = `${location.origin}/friends/${view.code}`;
+  const link = el("p", "friends-link");
+  const code = el("code", "", url.replace(/^https?:\/\//, ""));
+  const copy = button(
+    "copy",
+    async (node) => {
+      try {
+        await navigator.clipboard.writeText(url);
+        node.textContent = "copied";
+      } catch {
+        getSelection()?.selectAllChildren(code);
+        node.textContent = "select and copy";
+      }
+      setTimeout(() => {
+        node.textContent = "copy";
+      }, 1600);
+    },
+    "btn small",
+  );
+  const renew = confirmButton("new link", "old one stops working?", async (node) => {
+    node.disabled = true;
+    const result = await newInviteCode();
+    node.disabled = false;
+    if (!result.ok) {
+      say(friendError(result.error));
+      return;
+    }
+    say("Your old link no longer works.");
+    await refresh();
+  });
+  link.append("Or send your link, which makes friends in one click:", code, copy, renew);
+  return section("Add a friend", null, form, error, link);
+}
+
+function render(view: FriendsView): void {
+  const parts: HTMLElement[] = [addSection(view)];
+  if (view.incoming.length > 0) {
+    const list = el("ul", "friend-list");
+    list.append(...view.incoming.map(requestRow));
+    parts.push(section("Requests", view.incoming.length, list));
+  }
+  const friends = el("ul", "friend-list");
+  friends.append(...view.friends.map(friendRow));
+  parts.push(
+    view.friends.length > 0
+      ? section("Your friends", view.friends.length, friends)
+      : section("Your friends", null, el("p", "friends-note", "Nobody yet. Send your link or ask by username.")),
+  );
+  if (view.outgoing.length > 0) {
+    const list = el("ul", "friend-list");
+    list.append(...view.outgoing.map(sentRow));
+    parts.push(section("Sent", view.outgoing.length, list));
+  }
+  root.replaceChildren(...parts);
+}
+
+async function refresh(): Promise<void> {
+  const result = await loadFriends();
+  if (!result.ok) {
+    say(friendError(result.error));
+    return;
+  }
+  render(result.data);
+}
+
+/** The top of an invite link: who sent it and, signed in, the button that makes you friends. */
+async function showInvite(code: string, user: Account | null): Promise<boolean> {
+  const owner = await inviteOwner(code);
+  if (!owner.ok) {
+    say(owner.error === "not_found" ? "This link doesn't work anymore. Ask for a new one." : friendError(owner.error));
+    return false;
+  }
+  const person = owner.data;
+  const box = el("div", "friends-invite");
+  const text = el("div", "friends-invite-text");
+  text.append(
+    el("b", "", nameOf(person)),
+    el("span", "friends-note", person.level ? `level ${person.level} · invited you` : "invited you"),
+  );
+  box.append(face(person.username), text);
+  if (user?.username && person.username === user.username.toLowerCase()) {
+    say("This is your own link. Send it to someone you want to add.");
+    return false;
+  }
+  if (!user?.username) {
+    rememberInvite(code);
+    const signin = el("a", "btn primary", user ? "Pick a username" : "Sign in to add");
+    signin.href = user ? "/" : "/?signin=friends";
+    box.append(signin);
+    root.prepend(box);
+    say("");
+    return true;
+  }
+  const add = button(
+    `Add ${nameOf(person)}`,
+    async (node) => {
+      node.disabled = true;
+      const result = await acceptInvite(code);
+      if (!result.ok) {
+        node.disabled = false;
+        say(friendError(result.error));
+        return;
+      }
+      history.replaceState(null, "", "/friends");
+      box.remove();
+      say(`You and ${nameOf(person)} are friends now.`);
+      await refresh();
+    },
+    "btn primary",
+  );
+  box.append(add);
+  root.before(box);
+  say("");
+  return true;
+}
+
+async function boot(): Promise<void> {
+  const reached = await loadAccount();
+  const user = currentAccount();
+  showAccount(user);
+  if (!reached) {
+    say(friendError("offline"));
+    return;
+  }
+  const code = codeFromPath();
+  if (code && (await showInvite(code, user)) && !user?.username) return;
+  if (!user) {
+    say("");
+    const signin = el("a", "btn primary", "Sign in");
+    signin.href = "/?signin=friends";
+    root.replaceChildren(
+      el("p", "friends-note", "Friends need an account, so you can find each other by name. Typing never does."),
+      signin,
+    );
+    return;
+  }
+  if (!user.username) {
+    say("Pick a username first, so friends can find you.");
+    return;
+  }
+  const result = await loadFriends();
+  if (!result.ok) {
+    say(friendError(result.error));
+    return;
+  }
+  if (!code) say("");
+  render(result.data);
+}
+
+void boot();

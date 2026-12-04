@@ -187,6 +187,8 @@ export function openNames(suggested = ""): void {
       }
       closeAccountDialog();
       afterChange();
+      // a new name is a new account, which still has to say who sees its profile
+      if (!locked && !currentAccount()?.visibilityAsked) openVisibility();
     });
   });
   showDialog(form);
@@ -198,6 +200,49 @@ export function fillAvatar(node: HTMLElement): void {
   const user = currentAccount();
   if (user) node.replaceChildren(avatarNode(user.username ?? user.id));
   else node.textContent = "Y";
+}
+
+/**
+ * Asked once per account: friends always see the profile, everyone only if the person says so.
+ * Neither answer is preselected, and either one counts as answered.
+ */
+export function openVisibility(): void {
+  const user = currentAccount();
+  if (!user?.username) return;
+  const error = text("p", "account-error", "");
+  error.setAttribute("role", "alert");
+  const choose = (everyone: boolean) => async () => {
+    for (const node of foot.querySelectorAll("button")) node.disabled = true;
+    const code = await savePublicProfile(everyone);
+    for (const node of foot.querySelectorAll("button")) node.disabled = false;
+    if (code) {
+      error.textContent = code === "offline" ? "Couldn't reach the server. Try again." : "That didn't work. Try again.";
+      return;
+    }
+    closeAccountDialog();
+    afterChange();
+  };
+  const foot = document.createElement("div");
+  foot.className = "account-foot";
+  const friends = text("button", "btn", "friends only");
+  friends.type = "button";
+  friends.addEventListener("click", choose(false));
+  const everyone = text("button", "btn", "everyone");
+  everyone.type = "button";
+  everyone.addEventListener("click", choose(true));
+  foot.append(friends, everyone);
+  showDialog(
+    text("h2", "account-title", "Who sees your profile?"),
+    text(
+      "p",
+      "account-note",
+      "Your friends see your level, records, badges and the days you typed. Everyone means the same page is open to anyone with the address " +
+        `/u/${user.username}. Search engines are asked not to list it, and letter stats stay private either way.`,
+    ),
+    text("p", "account-note", "You can change it any time from your profile or the command palette."),
+    error,
+    foot,
+  );
 }
 
 /** Flips whether /u/name shows this account's profile. Nothing is public until this is called. */

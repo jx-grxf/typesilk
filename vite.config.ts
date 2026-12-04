@@ -112,6 +112,7 @@ export default defineConfig({
         impressum: "impressum.html",
         publicProfile: "u.html",
         race: "race.html",
+        friends: "friends.html",
         stats: "stats.html",
         admin: "src/admin.ts",
       },

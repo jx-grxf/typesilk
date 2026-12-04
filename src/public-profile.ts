@@ -3,6 +3,8 @@ import { avatarNode } from "./avatar";
 import { showBadgeRarity } from "./badge-rarity";
 import { BADGES, badgeCard, RARITIES, showcase } from "./badges";
 import { loadChromeAccount } from "./chrome";
+import { answerFriend, askFriend, friendError } from "./friends-api";
+import type { Relation } from "./friends-data";
 import { emptyProfile, type Profile } from "./profile";
 import { renderActivity, setupName } from "./profile-view";
 import type { PublicProfile } from "./public-profile-data";
@@ -30,7 +32,39 @@ function asProfile(data: PublicProfile): Profile {
   return { ...emptyProfile(), badges: data.badges };
 }
 
-function render(root: HTMLElement, data: PublicProfile): void {
+/** What a signed-in viewer can do about this person: ask, answer, or nothing when you're already friends. */
+function friendButton(data: PublicProfile, relation: Relation | undefined, name: string): HTMLElement | null {
+  if (!relation || relation === "self") return null;
+  if (relation === "friend") {
+    const link = el("a", "btn", "Friends");
+    link.href = "/friends";
+    return link;
+  }
+  const node = el("button", "btn", "");
+  node.type = "button";
+  const settle = (label: string): void => {
+    node.textContent = label;
+    node.disabled = true;
+  };
+  if (relation === "outgoing") {
+    settle("Request sent");
+    return node;
+  }
+  node.textContent = relation === "incoming" ? `Accept ${name}'s request` : "Add friend";
+  node.addEventListener("click", async () => {
+    node.disabled = true;
+    const result = relation === "incoming" ? await answerFriend(data.username, true) : await askFriend(data.username);
+    if (!result.ok) {
+      node.disabled = false;
+      node.textContent = friendError(result.error);
+      return;
+    }
+    settle(result.data.status === "friends" ? "Friends" : "Request sent");
+  });
+  return node;
+}
+
+function render(root: HTMLElement, data: PublicProfile & { relation?: Relation }): void {
   const name = data.displayName ?? data.username;
   document.title = `${name} | typesilk`;
   const profile = asProfile(data);
@@ -46,6 +80,11 @@ function render(root: HTMLElement, data: PublicProfile): void {
     el("h2", "", name),
     el("p", "", `@${data.username} · Level ${data.level} · ${earned} of ${BADGES.length} badges`),
   );
+  const friend = friendButton(data, data.relation, name);
+  if (friend) {
+    friend.classList.add("profile-friend");
+    who.append(friend);
+  }
   const shelf = el("div", "showcase");
   for (const badge of showcase(profile)) shelf.append(badgeCard(badge, profile).querySelector("svg")!);
   identity.append(avatar, who, shelf);
@@ -111,7 +150,7 @@ function render(root: HTMLElement, data: PublicProfile): void {
 function missing(root: HTMLElement): void {
   document.title = "No public profile | typesilk";
   const title = el("h1", "", "No public profile under this name.");
-  const note = el("p", "lead", "Either nobody has this name, or its owner keeps the profile private.");
+  const note = el("p", "lead", "Either nobody has this name, or its owner shows the profile to friends only.");
   const back = el("a", "btn public-back", "");
   back.href = "/";
   back.innerHTML = '<span aria-hidden="true">←</span> back to typing';

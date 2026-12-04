@@ -2,7 +2,15 @@ import { RANKED_ATTEMPTS, type RankedSetup, setupId } from "./ranked";
 import type { RunLog } from "./replay";
 import type { Language } from "./words";
 
-export type Account = { id: string; username: string | null; displayName: string | null; publicProfile: boolean };
+export type Account = {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+  publicProfile: boolean;
+  /** False until the account has said who may see its profile. */
+  visibilityAsked: boolean;
+  showPresence: boolean;
+};
 export type Provider = "github" | "google";
 export type DailyRank = { wpm: number; accuracy: number; rank: number; total: number; first: boolean; hidden: boolean };
 /** Where a run lands among everyone's verified runs on its setup. Null while the setup has too few. */
@@ -16,6 +24,7 @@ export const PROVIDER_NAMES: Record<Provider, string> = { github: "GitHub", goog
 
 let account: Account | null = null;
 let providers: Provider[] = [];
+let requests = 0;
 const tickets = new Map<string, Promise<string | null>>();
 const rankedTickets = new Map<string, Promise<RankedTicket | null>>();
 const readyTickets = new Map<string, RankedTicket>();
@@ -32,6 +41,8 @@ let afterDelete: () => void = () => {};
 
 export const currentAccount = (): Account | null => account;
 export const signInProviders = (): Provider[] => providers;
+/** Friend requests waiting for an answer, as of the last time the account was loaded. */
+export const friendRequestCount = (): number => requests;
 
 /** Runs while the session still exists, so anything waiting can still be sent. */
 export function onBeforeSignOut(task: () => Promise<void>): void {
@@ -71,9 +82,10 @@ async function fetchAccount(): Promise<boolean> {
   try {
     const response = await fetch("/api/me");
     if (!response.ok) return false;
-    const me = (await response.json()) as { user: Account | null; providers: Provider[] };
+    const me = (await response.json()) as { user: Account | null; requests?: number; providers: Provider[] };
     account = me.user;
     providers = me.providers;
+    requests = me.requests ?? 0;
     return true;
   } catch (error) {
     console.warn("account unavailable", error);
@@ -99,7 +111,7 @@ export async function savePublicProfile(on: boolean): Promise<string | null> {
   try {
     const { ok, data } = await post("/api/me/public", { public: on });
     if (!ok) return String(data.error);
-    if (account) account = { ...account, publicProfile: on };
+    if (account) account = { ...account, publicProfile: on, visibilityAsked: true };
     return null;
   } catch {
     return "offline";

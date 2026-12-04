@@ -555,7 +555,8 @@ body.account-open #account-dialog {
 }
 
 /* a touch screen without a keyboard can't take the test, so it gets a page about what works here */
-body.touch:not(.has-keyboard) :is(#typing, #results, footer, #daily-link, .tools > :not(#theme-button), .hint) {
+body.touch:not(.has-keyboard)
+  :is(#typing, #results, footer, #daily-link, .tools > :not(#theme-button, #friends-button), .hint) {
   display: none;
 }
 body.touch:not(.has-keyboard):not(.show-profile) #touch-note {

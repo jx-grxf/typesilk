@@ -98,6 +98,36 @@
   stroke-linejoin: round;
 }
 
+/* friend requests waiting, on the friends button */
+#friends-button,
+.site-friends {
+  position: relative;
+}
+#friends-button[hidden],
+.site-friends[hidden] {
+  display: none;
+}
+.friends-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+.friends-count[hidden] {
+  display: none;
+}
+
 /* a key you could press, drawn like one */
 .key {
   display: inline-flex;

@@ -1,5 +1,7 @@
+import { currentAccount } from "../account";
 import { avatarNode } from "../avatar";
 import type { Badge } from "../badges";
+import { askFriend, friendError } from "../friends-api";
 import {
   type ClientMessage,
   maxChars,
@@ -16,6 +18,38 @@ import { LANGUAGES, type Language } from "../words";
 // Every function builds nodes from a room state and hands user actions back through `send`.
 
 type Send = (message: ClientMessage) => void;
+
+// the results are drawn again on every room message, so what an ask came to is kept here
+const friendAsks = new Map<string, string>();
+
+/** "add friend" next to a signed-in opponent, when you have a name yourself. */
+function addFriendButton(username: string): HTMLButtonElement {
+  const settled = friendAsks.get(username);
+  const node = button(
+    settled ?? "add friend",
+    async () => {
+      node.disabled = true;
+      const result = await askFriend(username);
+      const label = result.ok
+        ? result.data.status === "friends"
+          ? "friends"
+          : "request sent"
+        : result.error === "already_friends"
+          ? "friends"
+          : null;
+      if (label) {
+        friendAsks.set(username, label);
+        node.textContent = label;
+        return;
+      }
+      node.disabled = false;
+      node.title = friendError(result.ok ? "server_error" : result.error);
+    },
+    "btn small race-add-friend",
+  );
+  node.disabled = settled !== undefined;
+  return node;
+}
 
 const NOT_COUNTED =
   "A run is not counted when the server's replay doesn't finish the text, looks scripted, or is faster than the time since the start.";
@@ -408,6 +442,9 @@ export function resultsView(
       el("b", "race-card-name", player.id === state.you ? `${player.name} (you)` : player.name),
       tag(place, finish?.place === 1 ? "accent" : ""),
     );
+    const me = currentAccount()?.username?.toLowerCase();
+    if (me && player.id !== state.you && player.username && player.username !== me)
+      head.append(addFriendButton(player.username));
     const figures = el("dl", "race-figures");
     const figure = (label: string, value: string, unit = ""): HTMLElement => {
       const node = el("div");
