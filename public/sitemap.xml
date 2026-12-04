@@ -16,12 +16,32 @@
     <loc>https://typesilk.com/about</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://typesilk.com/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://typesilk.com/de" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://typesilk.com/es" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://typesilk.com/fr" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://typesilk.com/about" />
   </url>
   <url>
     <loc>https://typesilk.com/de</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://typesilk.com/about" />
     <xhtml:link rel="alternate" hreflang="de" href="https://typesilk.com/de" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://typesilk.com/es" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://typesilk.com/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://typesilk.com/about" />
+  </url>
+  <url>
+    <loc>https://typesilk.com/es</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://typesilk.com/about" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://typesilk.com/de" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://typesilk.com/es" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://typesilk.com/fr" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://typesilk.com/about" />
+  </url>
+  <url>
+    <loc>https://typesilk.com/fr</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://typesilk.com/about" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://typesilk.com/de" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://typesilk.com/es" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://typesilk.com/fr" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://typesilk.com/about" />
   </url>
 </urlset>

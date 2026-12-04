@@ -100,6 +100,7 @@ describe("GET /api/stats", () => {
       "140+",
     ]);
     expect(body.languages).toEqual([]);
+    expect(body.speed).toEqual({ average: null, median: null });
     expect(body.missedKeys).toEqual([]);
   });
 
@@ -132,9 +133,11 @@ describe("GET /api/stats", () => {
       activeToday: 2,
     });
     expect(body.languages).toEqual([
-      { language: "english", runs: 2 },
-      { language: "german", runs: 2 },
+      { language: "english", runs: 2, average: 75 },
+      { language: "german", runs: 2, average: 55 },
     ]);
+    // 50, 60, 70 and 80: the flagged daily and the banned account's run count nowhere
+    expect(body.speed).toEqual({ average: 65, median: 65 });
     expect(body.distribution).toEqual([
       { bucket: "<40", runs: 0 },
       { bucket: "40-59", runs: 1 },

@@ -101,6 +101,8 @@ export default defineConfig({
         design: "design.html",
         about: "about.html",
         de: "de.html",
+        es: "es.html",
+        fr: "fr.html",
         notFound: "404.html",
         daily: "daily.html",
         privacy: "privacy.html",

@@ -204,9 +204,11 @@ test("a length picked in the palette switches to its mode", async ({ page }) => 
 const pages: [string, RegExp][] = [
   ["/daily", /Daily/],
   ["/daily?board=all-time&mode=words&length=50&lang=german", /All time/],
-  ["/stats", /Stats/],
+  ["/stats", /Average typing speed/],
   ["/race", /Race a friend/],
   ["/about", /typesilk/],
+  ["/es", /Test de mecanografía/],
+  ["/fr", /Test de dactylographie/],
   ["/design", /typesilk/],
   ["/404", /No page at this address/],
 ];
