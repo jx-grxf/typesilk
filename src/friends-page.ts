@@ -13,6 +13,7 @@ import {
   removeFriend,
   withdrawFriend,
 } from "./friends-api";
+import { showFriendsButton } from "./friends-badge";
 import { FRIEND_CODE, type Friend, type FriendRequest, type FriendsView } from "./friends-data";
 
 const root = document.getElementById("friends")!;
@@ -37,23 +38,25 @@ function button(label: string, onClick: (node: HTMLButtonElement) => void, class
 /** A button that asks once more before it does something that can't be taken back. */
 function confirmButton(label: string, ask: string, run: (node: HTMLButtonElement) => void): HTMLButtonElement {
   let armed = 0;
+  const disarm = (node: HTMLButtonElement): void => {
+    armed = 0;
+    node.textContent = label;
+    node.classList.remove("danger");
+  };
   return button(
     label,
     (node) => {
       if (armed) {
         clearTimeout(armed);
-        armed = 0;
-        node.textContent = label;
+        disarm(node);
         run(node);
         return;
       }
       node.textContent = ask;
-      armed = window.setTimeout(() => {
-        armed = 0;
-        node.textContent = label;
-      }, 3000);
+      node.classList.add("danger");
+      armed = window.setTimeout(() => disarm(node), 3000);
     },
-    "btn quiet small",
+    "btn small",
   );
 }
 
@@ -76,10 +79,15 @@ function codeFromPath(): string | null {
   return FRIEND_CODE.test(code) ? code : null;
 }
 
-function who(person: { username: string; displayName: string | null }, meta: string | HTMLElement[]): HTMLElement {
+/** Name and a line under it. Only friends link to their profile: a stranger's private one would be a 404. */
+function who(
+  person: { username: string; displayName: string | null },
+  meta: string | (HTMLElement | string)[],
+  linked = false,
+): HTMLElement {
   const box = el("span", "friend-who");
-  const link = el("a", "", nameOf(person));
-  link.href = `/u/${person.username}`;
+  const link = el(linked ? "a" : "b", "", nameOf(person));
+  if (link instanceof HTMLAnchorElement) link.href = `/u/${person.username}`;
   const small = el("small");
   if (typeof meta === "string") small.textContent = meta;
   else small.append(...meta);
@@ -117,7 +125,7 @@ function friendRow(friend: Friend): HTMLLIElement {
       await refresh();
     }),
   );
-  row.append(face(friend.username), who(friend, friendMeta(friend) as HTMLElement[]), actions);
+  row.append(face(friend.username), who(friend, friendMeta(friend), true), actions);
   return row;
 }
 
@@ -137,7 +145,7 @@ function requestRow(request: FriendRequest): HTMLLIElement {
   };
   actions.append(
     button("accept", () => void answer(true), "btn small"),
-    button("decline", () => void answer(false), "btn quiet small"),
+    button("decline", () => void answer(false), "btn small"),
   );
   row.append(face(request.username), who(request, "wants to be friends"), actions);
   return row;
@@ -151,10 +159,16 @@ function sentRow(request: FriendRequest): HTMLLIElement {
       "take back",
       async (node) => {
         node.disabled = true;
-        await withdrawFriend(request.username);
+        const result = await withdrawFriend(request.username);
+        if (!result.ok) {
+          node.disabled = false;
+          say(friendError(result.error));
+          return;
+        }
+        say(`Took back the request to ${nameOf(request)}.`);
         await refresh();
       },
-      "btn quiet small",
+      "btn small",
     ),
   );
   row.append(face(request.username), who(request, "hasn't answered yet"), actions);
@@ -196,13 +210,15 @@ function addSection(view: FriendsView): HTMLElement {
       return;
     }
     input.value = "";
-    say(result.data.status === "friends" ? `You and ${name} are friends now.` : `Request sent to ${name}.`);
-    await refresh();
+    const view = await refresh();
+    const person = view && [...view.friends, ...view.outgoing].find((p) => p.username === name.toLowerCase());
+    const shown = person ? nameOf(person) : name;
+    say(result.data.status === "friends" ? `You and ${shown} are friends now.` : `Request sent to ${shown}.`);
   });
   form.append(input, send);
 
   const url = `${location.origin}/friends/${view.code}`;
-  const link = el("p", "friends-link");
+  const link = el("div", "friends-link");
   const code = el("code", "", url.replace(/^https?:\/\//, ""));
   const copy = button(
     "copy",
@@ -212,13 +228,13 @@ function addSection(view: FriendsView): HTMLElement {
         node.textContent = "copied";
       } catch {
         getSelection()?.selectAllChildren(code);
-        node.textContent = "select and copy";
+        node.textContent = "selected";
       }
       setTimeout(() => {
         node.textContent = "copy";
       }, 1600);
     },
-    "btn small",
+    "btn small friends-copy",
   );
   const renew = confirmButton("new link", "old one stops working?", async (node) => {
     node.disabled = true;
@@ -231,17 +247,20 @@ function addSection(view: FriendsView): HTMLElement {
     say("Your old link no longer works.");
     await refresh();
   });
-  link.append("Or send your link, which makes friends in one click:", code, copy, renew);
+  const tools = el("span", "friend-actions");
+  tools.append(copy, renew);
+  link.append(el("p", "", "Or send your link, which makes friends in one click:"), code, tools);
   return section("Add a friend", null, form, error, link);
 }
 
 function render(view: FriendsView): void {
-  const parts: HTMLElement[] = [addSection(view)];
+  const parts: HTMLElement[] = [];
   if (view.incoming.length > 0) {
     const list = el("ul", "friend-list");
     list.append(...view.incoming.map(requestRow));
     parts.push(section("Requests", view.incoming.length, list));
   }
+  parts.push(addSection(view));
   const friends = el("ul", "friend-list");
   friends.append(...view.friends.map(friendRow));
   parts.push(
@@ -255,19 +274,22 @@ function render(view: FriendsView): void {
     parts.push(section("Sent", view.outgoing.length, list));
   }
   root.replaceChildren(...parts);
+  const badge = document.querySelector<HTMLAnchorElement>(".site-friends");
+  if (badge) showFriendsButton(badge, currentAccount(), view.incoming.length);
 }
 
-async function refresh(): Promise<void> {
+async function refresh(): Promise<FriendsView | null> {
   const result = await loadFriends();
   if (!result.ok) {
     say(friendError(result.error));
-    return;
+    return null;
   }
   render(result.data);
+  return result.data;
 }
 
 /** The top of an invite link: who sent it and, signed in, the button that makes you friends. */
-async function showInvite(code: string, user: Account | null): Promise<boolean> {
+async function showInvite(code: string, user: Account | null, view: FriendsView | null): Promise<boolean> {
   const owner = await inviteOwner(code);
   if (!owner.ok) {
     say(owner.error === "not_found" ? "This link doesn't work anymore. Ask for a new one." : friendError(owner.error));
@@ -284,6 +306,16 @@ async function showInvite(code: string, user: Account | null): Promise<boolean> 
   if (user?.username && person.username === user.username.toLowerCase()) {
     say("This is your own link. Send it to someone you want to add.");
     return false;
+  }
+  if (view?.friends.some((friend) => friend.username === person.username)) {
+    history.replaceState(null, "", "/friends");
+    text.lastElementChild!.textContent = "You're already friends.";
+    const profile = el("a", "btn", "See profile");
+    profile.href = `/u/${person.username}`;
+    box.append(profile);
+    root.before(box);
+    say("");
+    return true;
   }
   if (!user?.username) {
     rememberInvite(code);
@@ -326,28 +358,31 @@ async function boot(): Promise<void> {
     return;
   }
   const code = codeFromPath();
-  if (code && (await showInvite(code, user)) && !user?.username) return;
+  const loaded = user?.username ? await loadFriends() : null;
+  const view = loaded?.ok ? loaded.data : null;
+  if (code && (await showInvite(code, user, view)) && !user?.username) return;
   if (!user) {
     say("");
     const signin = el("a", "btn primary", "Sign in");
     signin.href = "/?signin=friends";
-    root.replaceChildren(
+    const box = el("section", "friends-section friends-signin");
+    box.append(
       el("p", "friends-note", "Friends need an account, so you can find each other by name. Typing never does."),
       signin,
     );
+    root.replaceChildren(box);
     return;
   }
   if (!user.username) {
     say("Pick a username first, so friends can find you.");
     return;
   }
-  const result = await loadFriends();
-  if (!result.ok) {
-    say(friendError(result.error));
+  if (!view) {
+    say(friendError(loaded && !loaded.ok ? loaded.error : "offline"));
     return;
   }
   if (!code) say("");
-  render(result.data);
+  render(view);
 }
 
 void boot();

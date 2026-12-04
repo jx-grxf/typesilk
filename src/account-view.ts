@@ -223,7 +223,7 @@ export function openVisibility(): void {
     afterChange();
   };
   const foot = document.createElement("div");
-  foot.className = "account-foot";
+  foot.className = "account-choices";
   const friends = text("button", "btn", "friends only");
   friends.type = "button";
   friends.addEventListener("click", choose(false));
@@ -231,8 +231,10 @@ export function openVisibility(): void {
   everyone.type = "button";
   everyone.addEventListener("click", choose(true));
   foot.append(friends, everyone);
+  const title = text("h2", "account-title", "Who sees your profile?");
+  title.tabIndex = -1;
   showDialog(
-    text("h2", "account-title", "Who sees your profile?"),
+    title,
     text(
       "p",
       "account-note",
@@ -243,6 +245,8 @@ export function openVisibility(): void {
     error,
     foot,
   );
+  // neither answer is the default, so neither starts focused
+  title.focus();
 }
 
 /** Flips whether /u/name shows this account's profile. Nothing is public until this is called. */

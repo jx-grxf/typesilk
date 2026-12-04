@@ -3,15 +3,20 @@
 .page-body.friends {
   max-width: 44rem;
 }
+/* one line kept free, so a message appearing or going doesn't move the lists under it */
 .friends-status {
-  margin-top: var(--space-3);
+  min-height: 1lh;
+  margin-top: var(--space-2);
   color: var(--muted);
-}
-.friends-status:empty {
-  display: none;
 }
 .friends-section {
   margin-top: var(--space-4);
+}
+#friends > .friends-section:first-child {
+  margin-top: var(--space-3);
+}
+.friends-signin .btn {
+  margin-top: var(--space-2);
 }
 .friends-section h2 {
   display: flex;
@@ -37,9 +42,8 @@
   align-items: center;
   gap: var(--space-2);
   margin-top: var(--space-3);
-  padding: var(--space-3) 0;
+  padding-top: var(--space-3);
   border-top: var(--hairline);
-  border-bottom: var(--hairline);
 }
 .friends-invite .friend-face {
   width: 56px;
@@ -100,15 +104,13 @@
 }
 
 .friends-link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  justify-items: start;
   gap: 8px;
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
   color: var(--muted);
 }
 .friends-link code {
-  padding: 0 4px;
   color: var(--ink);
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 0.95rem;
@@ -121,6 +123,7 @@
   list-style: none;
 }
 .friend-list li {
+  margin: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -129,9 +132,6 @@
   padding: 8px 10px;
   border-bottom: var(--hairline);
   transition: background-color var(--fast) ease;
-}
-.friend-list li:first-child {
-  border-top: var(--hairline);
 }
 .friend-list li:hover {
   background: var(--control);
@@ -173,19 +173,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.friend-streak {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
 .friend-streak svg {
   width: 11px;
   height: 13px;
+  margin-right: 1px;
   fill: var(--accent);
+  vertical-align: -1px;
 }
 .friend-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+/* "copied" and "selected" don't make the button jump */
+.friends-copy {
+  min-width: 6.5rem;
 }
 
 @media (max-width: 520px) {
