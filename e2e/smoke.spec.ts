@@ -420,3 +420,21 @@ test("a track of options is one tab stop that the arrow keys walk", async ({ pag
   await expect(page.locator("#hud")).toHaveText(/\/\d+$/);
   await expect(modes.filter({ hasText: "words" })).toHaveAttribute("tabindex", "0");
 });
+
+test.describe("offline", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("the service worker installs and keeps the app and the word lists", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("typesilk.settings", JSON.stringify({ sound: false })));
+    await page.goto("/");
+    await expect(page.locator("body")).toHaveClass(/ready/);
+    const cached = await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      const cache = await caches.open("typesilk");
+      return (await cache.keys()).map((request) => new URL(request.url).pathname);
+    });
+    expect(cached).toContain("/");
+    expect(cached).toContain("/words/english.txt");
+    expect(cached.some((path) => path.startsWith("/assets/"))).toBe(true);
+  });
+});
