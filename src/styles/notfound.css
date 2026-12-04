@@ -57,6 +57,7 @@ body.nf {
   font-weight: 400;
   line-height: 1.35;
   letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .nf-suggest {
@@ -82,4 +83,15 @@ body.nf {
 }
 .nf-hint kbd {
   color: var(--ink);
+}
+
+.nf-suggest {
+  overflow-wrap: anywhere;
+}
+
+/* there is no tab key to press on a touch screen; the logo and the suggestion lead on */
+@media (hover: none) {
+  .nf-hint {
+    display: none;
+  }
 }

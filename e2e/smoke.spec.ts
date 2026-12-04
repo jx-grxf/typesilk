@@ -213,7 +213,7 @@ for (const [path, heading] of pages) {
 test("subpages share the nav with the current page marked", async ({ page }) => {
   await page.goto("/daily");
   const nav = page.locator(".site-nav");
-  await expect(nav.getByRole("link", { name: "daily" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "leaderboard" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "race" })).not.toHaveAttribute("aria-current", "page");
   await page.goto("/race");
   await expect(page.locator(".site-nav").getByRole("link", { name: "race" })).toHaveAttribute("aria-current", "page");
@@ -267,10 +267,14 @@ test("a pasted race link becomes the room code", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
-  /** Nothing on the page may be wider than the screen. */
+  /**
+   * Nothing on the page may be wider than the screen. A phone widens its layout viewport to fit
+   * wide content, so the page is measured against the screen's width, not against innerWidth.
+   */
   async function fitsTheScreen(page: Page): Promise<void> {
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    const width = page.viewportSize()!.width;
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(width);
   }
 
   test("home explains the keyboard and still reaches the rest of the site", async ({ page }) => {

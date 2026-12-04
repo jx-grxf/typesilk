@@ -13,24 +13,48 @@ const W = 1200;
 const H = 630;
 const PAD = 72;
 
-function tokens(): Record<"bg" | "ink" | "muted" | "dim" | "rule" | "accent" | "face", string> {
+type Tokens = Record<"bg" | "ink" | "muted" | "dim" | "rule" | "accent" | "face", string>;
+
+// noir, for a page whose stylesheet hasn't applied yet: WebKit can run a module before it does
+const FALLBACK: Tokens = {
+  bg: "#0d0c0b",
+  ink: "#f3eee3",
+  muted: "#a39d91",
+  dim: "#6f6a60",
+  rule: "#2a2825",
+  accent: "#ff4f1f",
+  face: "Georgia, serif",
+};
+
+function tokens(): Tokens {
   const style = getComputedStyle(document.documentElement);
-  const read = (name: string): string => style.getPropertyValue(name).trim();
+  const read = (name: keyof Tokens): string => style.getPropertyValue(`--${name}`).trim() || FALLBACK[name];
   return {
-    bg: read("--bg"),
-    ink: read("--ink"),
-    muted: read("--muted"),
-    dim: read("--dim"),
-    rule: read("--rule"),
-    accent: read("--accent"),
-    face: read("--face"),
+    bg: read("bg"),
+    ink: read("ink"),
+    muted: read("muted"),
+    dim: read("dim"),
+    rule: read("rule"),
+    accent: read("accent"),
+    face: read("face"),
   };
+}
+
+/** Loads the faces the card draws with. A font that can't load only costs the card its typeface. */
+async function loadFaces(face: string): Promise<void> {
+  try {
+    await document.fonts.ready;
+    await Promise.all([document.fonts.load(`300 200px ${face}`), document.fonts.load(`italic 400 40px ${face}`)]);
+  } catch {
+    // WebKit throws a SyntaxError for a font shorthand it can't parse; the canvas falls back on its own
+  }
 }
 
 /** A share image in the current theme and typeface, drawn locally so nothing leaves the browser. */
 export async function renderCard(data: CardData): Promise<Blob> {
+  await loadFaces(tokens().face);
+  // read again after the fonts: a stylesheet that was still loading has applied by now
   const t = tokens();
-  await Promise.all([document.fonts.load(`300 200px ${t.face}`), document.fonts.load(`italic 400 40px ${t.face}`)]);
   const canvas = document.createElement("canvas");
   canvas.width = W * 2;
   canvas.height = H * 2;

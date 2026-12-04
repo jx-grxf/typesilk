@@ -2,6 +2,7 @@ import { renderAccountRow } from "./account-view";
 import { $, withTransition } from "./dom";
 import type { Profile } from "./profile";
 import { renderProfile } from "./profile-view";
+import { refreshScrollEdges } from "./scroll-edges";
 import type { Language } from "./words";
 
 /** The profile at /me, drawn over the test and reached through the browser's history too. */
@@ -47,13 +48,20 @@ export class ProfilePage {
       this.render();
       this.root.scrollTop = 0;
       document.body.classList.add("show-profile");
+      // a narrow /me scrolls with the page, so the page starts at the top too
+      document.scrollingElement?.scrollTo(0, 0);
+      refreshScrollEdges();
     });
     this.mark(true);
     if (push && location.pathname !== "/me") history.pushState(null, "", "/me");
   }
 
   hide(push = true): void {
-    void withTransition(() => document.body.classList.remove("show-profile"));
+    void withTransition(() => {
+      document.body.classList.remove("show-profile");
+      document.scrollingElement?.scrollTo(0, 0);
+      refreshScrollEdges();
+    });
     this.mark(false);
     if (push && location.pathname === "/me") history.pushState(null, "", "/");
   }
@@ -72,5 +80,6 @@ export class ProfilePage {
     const { profile, language } = this.current();
     renderProfile(this.root, profile, language);
     renderAccountRow(this.root);
+    refreshScrollEdges();
   }
 }

@@ -1,6 +1,7 @@
 import { prefersReducedMotion } from "./dom";
-import { GHOST_MODES, GOALS, type Settings, THEME_LEVELS, THEMES, themeLevel } from "./settings";
+import { GHOST_MODES, GOALS, type Settings, THEME_LEVELS, THEMES, type Theme, themeLevel } from "./settings";
 import { SOUND_PACKS } from "./sound";
+import { Spring } from "./spring";
 import { WORD_LIST_SIZES } from "./words";
 
 /** `locked` returns why the option can't be picked yet, or null once it can. */
@@ -8,37 +9,311 @@ type Option<T> = { label: string; value: T; locked?: () => string | null };
 
 export type Segment = { root: HTMLElement; set(value: unknown): void; sync(): void };
 
+// The thumb's two edges ride their own springs: the edge in front is stiff and the one behind is
+// soft, so the thumb stretches toward where it is going and settles round with a small overshoot.
+const LEAD = [380, 28] as const;
+const TRAIL = [220, 24] as const;
+// how much the copy of the labels inside a glass thumb is magnified
+const MAGNIFY = 1.12;
+// a drag starts after this many pixels, so a click on the chosen option stays a click
+const DRAG_SLOP = 4;
+
+type Drag = { id: number; startX: number; grab: number; lastX: number; moved: boolean };
+
+type Thumb = {
+  thumb: HTMLElement;
+  track: HTMLElement;
+  lens: HTMLElement;
+  left: Spring;
+  right: Spring;
+  top: Spring;
+  height: number;
+  target: HTMLElement | undefined;
+  frame: number;
+  last: number;
+  drag: Drag | null;
+  swallowClick: boolean;
+};
+
+const thumbs = new WeakMap<HTMLElement, Thumb>();
+const byTrack = new WeakMap<Element, Thumb>();
+let tracks: ResizeObserver | undefined;
+
+const isOption = (button: HTMLButtonElement): boolean => button.hasAttribute("aria-pressed") && !button.disabled;
+
+function setStiffness(spring: Spring, [stiffness, damping]: readonly [number, number]): void {
+  spring.stiffness = stiffness;
+  spring.damping = damping;
+}
+
+function draw(state: Thumb): void {
+  const x = state.left.x;
+  const y = state.top.x;
+  const width = Math.max(state.right.x - x, 12);
+  const { thumb, lens, height } = state;
+  thumb.style.translate = `${x}px ${y}px`;
+  thumb.style.width = `${width}px`;
+  thumb.style.height = `${height}px`;
+  // the copy sits where the real labels are and is magnified around the thumb's middle
+  lens.style.transformOrigin = `${x + width / 2}px ${y + height / 2}px`;
+  lens.style.transform = `translate(${-x}px, ${-y}px) scale(${MAGNIFY})`;
+}
+
+function settle(state: Thumb): void {
+  if (state.frame) cancelAnimationFrame(state.frame);
+  state.frame = 0;
+  state.left.snap(state.left.target);
+  state.right.snap(state.right.target);
+  state.top.snap(state.top.target);
+  state.thumb.classList.remove("moving");
+  draw(state);
+}
+
+function tick(state: Thumb, now: number): void {
+  const dt = Math.min((now - state.last) / 1000, 1 / 30);
+  state.last = now;
+  state.left.step(dt);
+  state.right.step(dt);
+  state.top.step(dt);
+  draw(state);
+  if (!state.drag?.moved && state.left.settled && state.right.settled && state.top.settled) {
+    settle(state);
+    return;
+  }
+  state.frame = requestAnimationFrame((time) => tick(state, time));
+}
+
+/** Runs the springs until both edges rest; the loop ends itself, so a still thumb costs nothing. */
+function glide(state: Thumb, left: number, right: number, top: number): void {
+  if (prefersReducedMotion) {
+    state.left.target = left;
+    state.right.target = right;
+    state.top.target = top;
+    settle(state);
+    return;
+  }
+  const forward = (left + right) / 2 >= (state.left.x + state.right.x) / 2;
+  setStiffness(forward ? state.right : state.left, LEAD);
+  setStiffness(forward ? state.left : state.right, TRAIL);
+  state.left.target = left;
+  state.right.target = right;
+  state.top.target = top;
+  state.thumb.classList.add("moving");
+  if (state.frame) return;
+  state.last = performance.now();
+  state.frame = requestAnimationFrame((time) => tick(state, time));
+}
+
+/** Copies the track's labels into the thumb, each at its button's exact place and padding. */
+function fillLens(state: Thumb): void {
+  const buttons = [...state.track.children].filter((node): node is HTMLButtonElement => node.tagName === "BUTTON");
+  state.lens.replaceChildren(
+    ...buttons.map((button) => {
+      const copy = document.createElement("span");
+      copy.innerHTML = button.innerHTML;
+      for (const node of copy.querySelectorAll("[id]")) node.removeAttribute("id");
+      const style = getComputedStyle(button);
+      Object.assign(copy.style, {
+        left: `${button.offsetLeft}px`,
+        top: `${button.offsetTop}px`,
+        width: `${button.offsetWidth}px`,
+        height: `${button.offsetHeight}px`,
+        padding: `0 ${style.paddingRight} 0 ${style.paddingLeft}`,
+        fontSize: style.fontSize,
+        fontStyle: style.fontStyle,
+        fontWeight: style.fontWeight,
+        letterSpacing: style.letterSpacing,
+        justifyContent: style.justifyContent,
+        color: button.disabled ? "var(--dim)" : "",
+      });
+      return copy;
+    }),
+  );
+}
+
+/** Where the thumb's middle may go while dragged: between the outer options, with a rubber band past them. */
+function dragTo(state: Thumb, clientX: number): void {
+  const drag = state.drag!;
+  const options = [...state.track.querySelectorAll<HTMLButtonElement>(":scope > button")].filter(isOption);
+  if (options.length < 2) return;
+  const box = state.track.getBoundingClientRect();
+  let middle = clientX - box.left - state.track.clientLeft - drag.grab;
+  const centres = options.map((button) => button.offsetLeft + button.offsetWidth / 2);
+  const first = centres[0]!;
+  const last = centres[centres.length - 1]!;
+  const limit = 28;
+  const band = (over: number): number =>
+    prefersReducedMotion ? 0 : Math.sign(over) * (1 - 1 / ((Math.abs(over) * 0.55) / limit + 1)) * limit;
+  if (middle < first) middle = first + band(middle - first);
+  if (middle > last) middle = last + band(middle - last);
+  // the width blends between the two options either side of the middle
+  let width = options[0]!.offsetWidth;
+  for (let i = 0; i < options.length - 1; i++) {
+    const a = centres[i]!;
+    const b = centres[i + 1]!;
+    if (middle >= a && middle <= b) {
+      const t = (middle - a) / (b - a);
+      width = options[i]!.offsetWidth * (1 - t) + options[i + 1]!.offsetWidth * t;
+    }
+  }
+  if (middle > last) width = options[options.length - 1]!.offsetWidth;
+  const forward = clientX >= drag.lastX;
+  drag.lastX = clientX;
+  setStiffness(forward ? state.right : state.left, LEAD);
+  setStiffness(forward ? state.left : state.right, TRAIL);
+  state.left.target = middle - width / 2;
+  state.right.target = middle + width / 2;
+  if (prefersReducedMotion) {
+    settle(state);
+    return;
+  }
+  if (!state.frame) {
+    state.last = performance.now();
+    state.frame = requestAnimationFrame((time) => tick(state, time));
+  }
+}
+
+function drop(state: Thumb): void {
+  const middle = (state.left.target + state.right.target) / 2;
+  const options = [...state.track.querySelectorAll<HTMLButtonElement>(":scope > button")].filter(isOption);
+  let nearest = state.target;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const button of options) {
+    const gap = Math.abs(button.offsetLeft + button.offsetWidth / 2 - middle);
+    if (gap < distance) {
+      distance = gap;
+      nearest = button;
+    }
+  }
+  state.thumb.classList.remove("dragging");
+  if (nearest && nearest !== state.target) nearest.click();
+  else if (state.target) moveThumb(state.thumb, state.target, true);
+}
+
+/** Lets the chosen option's thumb be pulled along the track and dropped on the nearest option. */
+function draggable(state: Thumb): void {
+  const { track } = state;
+  track.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !state.target) return;
+    const button = (event.target as Element).closest("button");
+    if (button !== state.target) return;
+    const options = [...track.querySelectorAll<HTMLButtonElement>(":scope > button")].filter(isOption);
+    // a wrapped row has no single line to slide along
+    if (options.length < 2 || options.some((option) => option.offsetTop !== options[0]!.offsetTop)) return;
+    const box = track.getBoundingClientRect();
+    const middle = (state.left.x + state.right.x) / 2;
+    state.drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      lastX: event.clientX,
+      grab: event.clientX - box.left - track.clientLeft - middle,
+      moved: false,
+    };
+  });
+  track.addEventListener("pointermove", (event) => {
+    const drag = state.drag;
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!drag.moved) {
+      if (Math.abs(event.clientX - drag.startX) < DRAG_SLOP) return;
+      drag.moved = true;
+      track.setPointerCapture(event.pointerId);
+      state.thumb.classList.add("moving", "dragging");
+    }
+    event.preventDefault();
+    dragTo(state, event.clientX);
+  });
+  const end = (event: PointerEvent): void => {
+    const drag = state.drag;
+    if (!drag || event.pointerId !== drag.id) return;
+    state.drag = null;
+    if (!drag.moved) return;
+    if (track.hasPointerCapture(event.pointerId)) track.releasePointerCapture(event.pointerId);
+    // the click that follows a drag must not pick the option the pointer happened to land on
+    state.swallowClick = true;
+    setTimeout(() => {
+      state.swallowClick = false;
+    });
+    drop(state);
+  };
+  track.addEventListener("pointerup", end);
+  track.addEventListener("pointercancel", end);
+  track.addEventListener(
+    "click",
+    (event) => {
+      if (!state.swallowClick || !event.isTrusted) return;
+      state.swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    { capture: true },
+  );
+}
+
+function thumbState(thumb: HTMLElement): Thumb {
+  const known = thumbs.get(thumb);
+  if (known) return known;
+  const lens = document.createElement("span");
+  lens.className = "seg-lens";
+  lens.setAttribute("aria-hidden", "true");
+  thumb.append(lens);
+  const track = thumb.parentElement!;
+  const state: Thumb = {
+    thumb,
+    track,
+    lens,
+    left: new Spring(0, ...LEAD),
+    right: new Spring(0, ...LEAD),
+    top: new Spring(0, ...LEAD),
+    height: 0,
+    target: undefined,
+    frame: 0,
+    last: 0,
+    drag: null,
+    swallowClick: false,
+  };
+  thumbs.set(thumb, state);
+  byTrack.set(track, state);
+  draggable(state);
+  // a font that loads late or a new face changes the labels' widths; the thumb follows at once
+  tracks ??= new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const owner = byTrack.get(entry.target);
+      if (owner?.target && owner.thumb.classList.contains("placed")) moveThumb(owner.thumb, owner.target, false);
+    }
+  });
+  tracks.observe(track);
+  return state;
+}
+
 /**
  * Puts a segment's thumb behind `target`, or fades it out when nothing in the row is chosen.
- * The first placement is instant, so a page never opens with the thumb sliding in from the left.
- * With `stretch`, a glass thumb stretches like a drop while it travels and settles round again.
+ * The first placement and every call without `animate` are instant, so a page never opens with
+ * the thumb sliding in and a resize doesn't drag it along; with `animate` it glides on its springs.
  */
-export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined, stretch = false): void {
+export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined, animate = false): void {
+  const state = thumbState(thumb);
   if (!target || target.offsetWidth === 0) {
     thumb.classList.remove("on");
+    state.target = undefined;
+    if (state.frame) settle(state);
     return;
   }
+  state.target = target;
+  state.height = target.offsetHeight;
+  fillLens(state);
+  const left = target.offsetLeft;
+  const right = left + target.offsetWidth;
+  const top = target.offsetTop;
   const first = !thumb.classList.contains("placed");
-  if (first) thumb.style.transition = "none";
-  // the position goes into translate, so the stretch can use scale around the thumb's own middle
-  thumb.style.translate = `${target.offsetLeft}px ${target.offsetTop}px`;
-  thumb.style.width = `${target.offsetWidth}px`;
-  thumb.style.height = `${target.offsetHeight}px`;
   thumb.classList.add("on", "placed");
-  if (first) {
-    void thumb.offsetWidth;
-    thumb.style.transition = "";
+  if (first || !animate) {
+    state.left.target = left;
+    state.right.target = right;
+    state.top.target = top;
+    if (!state.drag?.moved) settle(state);
     return;
   }
-  if (stretch && !prefersReducedMotion && document.documentElement.dataset.glass !== "off") {
-    thumb.animate(
-      [{ scale: "1 1" }, { scale: "1.16 0.82", offset: 0.32 }, { scale: "0.97 1.04", offset: 0.7 }, { scale: "1 1" }],
-      {
-        duration: 460,
-        easing: "cubic-bezier(.3,.7,.2,1)",
-      },
-    );
-  }
+  glide(state, left, right, top);
 }
 
 /** A row of options on a track; the filled thumb slides to the chosen one on a spring instead of jumping. */
@@ -80,6 +355,57 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
     current = next as T;
     sync();
   }
+  return { root, set, sync };
+}
+
+/**
+ * The themes as cards, each with its own "Aa" drawn by that theme. A theme you haven't reached
+ * says which level opens it on the card itself, since a tooltip on a disabled button never shows.
+ */
+export function themeGrid(value: () => Theme, level: () => number, onSelect: (theme: Theme) => void): Segment {
+  const root = document.createElement("div");
+  root.className = "theme-grid";
+  root.setAttribute("role", "group");
+  root.setAttribute("aria-label", "theme");
+  // read on every sync, so a theme picked in the menu or the palette shows here too
+  let current = value();
+  const cards = THEMES.map((theme) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "theme-card";
+    card.innerHTML = `<span class="menu-swatch" data-theme="${theme}" aria-hidden="true"><span>Aa</span><i></i></span><span class="theme-card-text"><b>${theme}</b><small></small></span>`;
+    card.addEventListener("click", () => {
+      if (card.getAttribute("aria-disabled") === "true") return;
+      card.blur();
+      onSelect(theme);
+      set(theme);
+    });
+    root.append(card);
+    return card;
+  });
+  function sync(): void {
+    current = value();
+    THEMES.forEach((theme, i) => {
+      const card = cards[i]!;
+      const opensAt = themeLevel(theme);
+      const locked = opensAt > level();
+      card.setAttribute("aria-pressed", String(theme === current));
+      card.setAttribute("aria-disabled", String(locked));
+      card.classList.toggle("locked", locked);
+      card.querySelector("small")!.textContent = locked ? `level ${opensAt}` : "";
+      card.setAttribute("aria-label", locked ? `${theme}, opens at level ${opensAt}` : theme);
+    });
+  }
+  function set(next: unknown): void {
+    const picked = next as Theme;
+    sync();
+    // a caller without live settings behind value() still sees its pick
+    if (current !== picked) {
+      current = picked;
+      cards.forEach((card, i) => card.setAttribute("aria-pressed", String(THEMES[i] === picked)));
+    }
+  }
+  sync();
   return { root, set, sync };
 }
 
@@ -185,15 +511,15 @@ export function buildPanel(
         `more open up at level ${Object.values(THEME_LEVELS)
           .join(", ")
           .replace(/, (\d+)$/, " and $1")}`,
-        seg(
-          THEMES.map((value) => ({
-            label: value,
-            value,
-            locked: () => (themeLevel(value) > level() ? `from level ${themeLevel(value)}` : null),
-          })),
-          s.theme,
-          (theme) => change({ theme }),
-        ),
+        (() => {
+          const grid = themeGrid(
+            () => s.theme,
+            level,
+            (theme) => change({ theme }),
+          );
+          segments.push(grid);
+          return grid.root;
+        })(),
       ),
     ),
     onOff("Liquid glass", "buttons and menus as glass; off draws them flat", "glass"),

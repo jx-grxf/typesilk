@@ -156,9 +156,26 @@ function row(entry: Entry): HTMLElement {
   return node;
 }
 
+/** A row of tabs too wide for a phone scrolls sideways, and fades out on the side that has more. */
+function fadeOverflow(nav: HTMLElement): void {
+  const update = (): void => {
+    const more = nav.scrollWidth - nav.clientWidth;
+    const start = nav.scrollLeft > 1;
+    const end = more > 1 && nav.scrollLeft < more - 1;
+    nav.dataset.fade = start && end ? "both" : start ? "start" : end ? "end" : "none";
+  };
+  nav.addEventListener("scroll", update, { passive: true });
+  new ResizeObserver(update).observe(nav);
+  update();
+}
+
 async function load(): Promise<void> {
   const status = document.getElementById("board-status")!;
   const list = document.getElementById("board-list")!;
+  // column heads over an empty list would read as a broken table
+  const columns = document.querySelector<HTMLElement>(".board-columns")!;
+  columns.hidden = true;
+  status.classList.remove("empty");
   status.textContent = "Loading…";
   try {
     const response = await fetch(
@@ -167,6 +184,7 @@ async function load(): Promise<void> {
     if (!response.ok) throw new Error(String(response.status));
     const board = (await response.json()) as Board;
     list.replaceChildren(...board.entries.map(row));
+    columns.hidden = board.entries.length === 0;
     // your own row stands out when you made the list
     const you = board.you;
     if (you) {
@@ -177,15 +195,18 @@ async function load(): Promise<void> {
       status.textContent = `You're #${board.you.rank} of ${board.total}, ${Math.round(board.you.wpm)} wpm.`;
     } else if (board.total === 0) {
       status.textContent = "Nobody is on this board yet.";
+      status.classList.add("empty");
     } else {
       status.textContent = board.total === 1 ? "1 typist." : `${board.total} typists.`;
     }
   } catch (error) {
     console.warn("board unavailable", error);
     status.textContent = "The board isn't available right now.";
+    status.classList.add("empty");
   }
 }
 
 renderChrome();
+for (const id of ["board-kinds", "board-setups", "board-languages"]) fadeOverflow(document.getElementById(id)!);
 void load();
 void loadChromeAccount();

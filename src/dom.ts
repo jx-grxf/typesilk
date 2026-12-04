@@ -22,5 +22,8 @@ export function withTransition(update: () => void): Promise<void> {
     update();
     return Promise.resolve();
   }
-  return document.startViewTransition(update).updateCallbackDone;
+  const transition = document.startViewTransition(update);
+  // a transition the browser drops (the viewport changed size, say) only loses its animation
+  transition.ready.catch(() => undefined);
+  return transition.updateCallbackDone;
 }

@@ -132,10 +132,10 @@ export class Sound {
 
   private async fetchPack(pack: RecordedPack): Promise<Loaded> {
     const { keys, space } = RECORDED_PACKS[pack];
-    const files = Array.from({ length: keys }, (_, i) => `sounds/${pack}/key-${String(i + 1).padStart(3, "0")}.wav`);
+    const files = Array.from({ length: keys }, (_, i) => `/sounds/${pack}/key-${String(i + 1).padStart(3, "0")}.wav`);
     const [rawKeys, rawSpace] = await Promise.all([
       Promise.all(files.map(fetchBytes)),
-      space ? fetchBytes(`sounds/${pack}/space.wav`) : Promise.resolve(null),
+      space ? fetchBytes(`/sounds/${pack}/space.wav`) : Promise.resolve(null),
     ]);
     // prefer the live AudioContext's native sample rate to skip real-time resampling; fall back to 48 kHz
     const decoder: BaseAudioContext = this.ctx ?? new OfflineAudioContext(1, 1, FALLBACK_SAMPLE_RATE);

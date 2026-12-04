@@ -20,6 +20,7 @@ import { Palette } from "./palette";
 import { levelOf } from "./profile";
 import { ProfilePage } from "./profile-page";
 import { ProfileStore } from "./profile-store";
+import { watchScrollEdges } from "./scroll-edges";
 import { TypingSession } from "./session";
 import { loadSettings, type Settings, saveSettings, shownTheme } from "./settings";
 import { buildSetupBar, type SetupBar } from "./setup-bar";
@@ -62,6 +63,8 @@ if (location.search) history.replaceState(null, "", location.pathname);
 
 const root = document.documentElement;
 const { soft: springSoft } = applySpringTokens(root);
+// asking the system for less transparency draws every control flat, whatever the glass setting says
+const lessTransparency = window.matchMedia("(prefers-reduced-transparency: reduce)");
 const store = new ProfileStore();
 store.watchVisibility();
 const sound = new Sound();
@@ -125,8 +128,12 @@ function panelOpen(): boolean {
 
 function setPanel(open: boolean): void {
   if (open) closeMenus();
+  const wasOpen = panelOpen();
   document.body.classList.toggle("panel-open", open);
   panelEl.inert = !open;
+  // a dialog takes the focus, so a screen reader lands in it; closing hands the keys back to the test
+  if (open && !wasOpen) panelEl.focus({ preventScroll: true });
+  if (!open && wasOpen && panelEl.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
   // rows slide in one after another, so the panel reads top to bottom as it opens
   if (open) [...$("panel-body").children].forEach((row, i) => (row as HTMLElement).style.setProperty("--i", String(i)));
   if (open) requestAnimationFrame(() => segments.forEach((seg) => seg.sync()));
@@ -146,7 +153,7 @@ function applySettings(): void {
   root.dataset.layout = settings.layout;
   root.dataset.font = settings.font;
   root.dataset.caret = settings.caret;
-  root.dataset.glass = settings.glass ? "on" : "off";
+  root.dataset.glass = settings.glass && !lessTransparency.matches ? "on" : "off";
   sound.enabled = settings.sound;
   sound.setVolume(settings.volume);
   void sound.use(settings.soundPack);
@@ -201,6 +208,7 @@ const profileReset = {
 
 listenForKeys({ settings, session, palette, customText, profilePage, panelOpen, setPanel, openPalette, change });
 followPointer();
+watchScrollEdges();
 
 let lastPointer = { x: -1, y: -1 };
 window.addEventListener("pointermove", (event) => {

@@ -224,6 +224,7 @@ export function renderProfile(root: HTMLElement, profile: Profile, language: Lan
       ? buildChart(speeds, {
           title: "Speed over your last runs",
           description: "Words per minute of each recent run, oldest first",
+          average: "average of these runs",
           tick: (i) => `#${i + 1}`,
           point: (i) => `run ${i + 1}`,
         })

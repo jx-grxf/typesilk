@@ -52,8 +52,15 @@ export function shownStats(shares: string[], removed: RemovedBest[]): Profile {
  * minute, which keeps the merge of every device off D1 for repeat visits and scrapers alike.
  */
 export async function readPublicProfile(request: Request, env: Env, name: string): Promise<Response> {
+  const body = await cachedPublicProfile(request, env, name);
+  // browsers don't keep it, so turning a profile private takes effect on the next visit
+  return body ? json(body) : fail("not_found", 404);
+}
+
+/** The public profile under `name`, or null for a private, missing or banned one, through the same minute of edge cache. */
+export async function cachedPublicProfile(request: Request, env: Env, name: string): Promise<PublicProfile | null> {
   const username = name.toLowerCase();
-  if (!USERNAME.test(username)) return fail("not_found", 404);
+  if (!USERNAME.test(username)) return null;
   const cache = edgeCache();
   const key = cacheKey(request.url, username);
   const hit = await cache?.match(key);
@@ -67,8 +74,7 @@ export async function readPublicProfile(request: Request, env: Env, name: string
       new Response(JSON.stringify(body), { headers: { "Cache-Control": `public, max-age=${CACHE_SECONDS}` } }),
     );
   }
-  // browsers don't keep it, so turning a profile private takes effect on the next visit
-  return body ? json(body) : fail("not_found", 404);
+  return body;
 }
 
 /** Drops the cached answer, so a change of visibility or a deleted account shows at once. */

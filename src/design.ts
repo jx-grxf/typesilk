@@ -22,6 +22,11 @@ import { buildPanel, type Segment, segment, toggleWord } from "./ui";
 
 const root = document.documentElement;
 applySpringTokens(root);
+// the load event waits for every stylesheet; WebKit can run this module before they apply
+const stylesReady: Promise<void> =
+  document.readyState === "complete"
+    ? Promise.resolve()
+    : new Promise((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
 followPointer();
 const segments: Segment[] = [];
 
@@ -85,6 +90,7 @@ function colours(): HTMLElement {
     }
   };
   paint();
+  void stylesReady.then(paint);
   root.addEventListener("ds-theme", paint);
   return grid;
 }
@@ -230,18 +236,26 @@ function components(): HTMLElement {
   const card = el("img", "ds-card");
   card.alt = "Result card in the current theme";
   const paintCard = (): void => {
-    void renderCard({
-      wpm: 112,
-      accuracy: 98,
-      raw: 116,
-      consistency: 91,
-      seconds: 30,
-      series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112],
-      setup: "time 30 · english",
-      date: new Date(),
-    }).then((blob) => {
-      card.src = URL.createObjectURL(blob);
-    });
+    void stylesReady
+      .then(() =>
+        renderCard({
+          wpm: 112,
+          accuracy: 98,
+          raw: 116,
+          consistency: 91,
+          seconds: 30,
+          series: [80, 96, 104, 110, 108, 115, 112, 118, 114, 112],
+          setup: "time 30 · english",
+          date: new Date(),
+        }),
+      )
+      .then((blob) => {
+        if (card.src) URL.revokeObjectURL(card.src);
+        card.src = URL.createObjectURL(blob);
+      })
+      .catch(() => {
+        card.alt = "The result card couldn't be drawn in this browser.";
+      });
   };
   paintCard();
   root.addEventListener("ds-theme", paintCard);
@@ -487,7 +501,7 @@ const principles = el("ol", "ds-principles");
 principles.innerHTML = [
   "<b>Type is the interface.</b> Headline-sized letters carry the test; size and weight make the hierarchy, figures are lining and tabular.",
   "<b>One colour for what matters.</b> The accent marks the caret, mistakes, records and the selected item, and nothing else.",
-  "<b>Hairlines between things.</b> Rows and sections are split by 1 px rules. Only overlays (palette, editor) get a surface of their own.",
+  "<b>Hairlines between things, glass on what you steer with.</b> Rows and sections are split by 1 px rules. Controls are glass: a lit edge that follows any radius, a lens on two springs for the chosen option, a 106 % swell when pressed. Pages and cards stay paper.",
   "<b>Everything that moves, moves on a spring.</b> Positions retarget one spring instead of restarting an animation; colours fade fast.",
   "<b>Numbers are measured.</b> Every figure on screen comes from your keystrokes; there are no estimates and no decoration that pretends to be data.",
 ]
@@ -516,7 +530,7 @@ main.append(
   section("Motion", "Two springs, computed in src/spring.ts and handed to CSS as linear() curves.", motion()),
   section(
     "Controls",
-    "Anything you can press has a surface, an edge and at least a 38 px target (44 px on touch). A filled thumb marks the chosen option; the accent marks state: a toggle that is on, an open daily, a record.",
+    "Anything you can press is glass with an edge and at least a 38 px target (44 px on touch). The chosen option is a lens that magnifies the labels it passes; drag it or click. The accent marks state: a toggle that is on, an open daily, a record. Switch to flat in the header to compare.",
     controls(),
   ),
   section(

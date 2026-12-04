@@ -16,7 +16,12 @@ export default defineConfig({
     serviceWorkers: "block",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // WebKit stands in for Safari: it runs the module before a stylesheet applies more often, has no
+  // SVG backdrop filters and no prefers-reduced-transparency, so both engines run every test
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
   webServer: {
     command: "npx vite build && npm run preview",
     url: `http://localhost:${PORT}`,

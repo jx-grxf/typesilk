@@ -66,6 +66,7 @@ function render(root: HTMLElement, data: PublicProfile): void {
       buildChart(data.recent, {
         title: "Speed over the latest runs",
         description: "Words per minute of each recent run, oldest first",
+        average: "average of these runs",
         tick: (i) => `#${i + 1}`,
         point: (i) => `run ${i + 1}`,
       }),
@@ -106,14 +107,26 @@ function render(root: HTMLElement, data: PublicProfile): void {
   root.replaceChildren(...parts);
 }
 
+/** A name with no public profile behind it: a heading that says so and the way back, nothing left loading. */
+function missing(root: HTMLElement): void {
+  document.title = "No public profile | typesilk";
+  const title = el("h1", "", "No public profile under this name.");
+  const note = el("p", "lead", "Either nobody has this name, or its owner keeps the profile private.");
+  const back = el("a", "btn public-back", "");
+  back.href = "/";
+  back.innerHTML = '<span aria-hidden="true">←</span> back to typing';
+  root.replaceChildren(title, note, back);
+}
+
 async function load(): Promise<void> {
   const root = document.getElementById("public-profile")!;
   const status = document.getElementById("public-status")!;
   const username = location.pathname.split("/")[2] ?? "";
   try {
-    const response = await fetch(`/api/u/${encodeURIComponent(username)}`);
+    // a request that never answers would leave the page saying "Loading" for good
+    const response = await fetch(`/api/u/${encodeURIComponent(username)}`, { signal: AbortSignal.timeout(10_000) });
     if (response.status === 404) {
-      status.textContent = "There is no public profile under this name.";
+      missing(root);
       return;
     }
     if (response.status === 429) {

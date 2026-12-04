@@ -1,10 +1,12 @@
 import { type Badge, medal } from "./badges";
 import { type CardData, copyCard, saveCard } from "./card";
+import { niceMax } from "./chart-scale";
 import { prefersReducedMotion } from "./dom";
 import { renderHeatmap } from "./heatmap";
 import { levelOf, levelProgress, type RunReward } from "./profile";
 import type { RunLog } from "./replay";
 import { buildReplay } from "./run-replay";
+import { refreshScrollEdges } from "./scroll-edges";
 import { themesOpenedBetween } from "./settings";
 import { Spring } from "./spring";
 import type { KeyStats } from "./training";
@@ -289,12 +291,14 @@ function svg<K extends keyof SVGElementTagNameMap>(
   return node;
 }
 
-function niceMax(value: number): number {
-  const step = value > 150 ? 50 : value > 60 ? 25 : 10;
-  return Math.max(step, Math.ceil(value / step) * step);
-}
-
-type ChartLabels = { title: string; description: string; tick(i: number): string; point(i: number): string };
+type ChartLabels = {
+  title: string;
+  description: string;
+  /** What the summary's average is taken over, since it isn't the net speed of the run. */
+  average: string;
+  tick(i: number): string;
+  point(i: number): string;
+};
 
 /**
  * A line of words per minute you can read point by point: move the pointer over it, or click it
@@ -325,7 +329,7 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
   for (const tick of [0, max / 2, max]) {
     root.append(svg("line", { x1: PAD.left, x2: WIDTH - PAD.right, y1: yAt(tick), y2: yAt(tick), class: "grid" }));
     const label = svg("text", { x: PAD.left - 10, y: yAt(tick) + 4, "text-anchor": "end", class: "axis" });
-    label.textContent = String(tick);
+    label.textContent = String(Math.round(tick));
     root.append(label);
   }
   const step = series.length <= 12 ? 2 : series.length <= 30 ? 5 : series.length <= 60 ? 10 : 20;
@@ -351,7 +355,7 @@ export function buildChart(series: number[], labels: ChartLabels): HTMLElement {
 
   const average = series.reduce((sum, v) => sum + v, 0) / series.length;
   const peak = Math.max(...series);
-  const summary = `average ${Math.round(average)} · peak ${Math.round(peak)} wpm`;
+  const summary = `${labels.average} ${Math.round(average)} · peak ${Math.round(peak)} wpm`;
   readout.textContent = summary;
 
   // pointer and keys scrub through the points; the role makes it a control a screen reader can step through
@@ -499,6 +503,14 @@ function bestTag(data: ResultData): HTMLElement | null {
 
 export function renderResults(root: HTMLElement, data: ResultData): void {
   root.replaceChildren();
+  root.scrollTop = 0;
+  refreshScrollEdges();
+  // a screen reader hears one short line, not the whole page of results
+  const announce = document.getElementById("result-announce");
+  if (announce) {
+    const best = data.reward.isBest ? ", a new best" : "";
+    announce.textContent = `${Math.round(data.wpm)} words per minute, ${Math.round(data.accuracy)}% accuracy${best}.`;
+  }
 
   const top = document.createElement("div");
   top.className = "result-top";
@@ -654,6 +666,7 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
       buildChart(data.series, {
         title: "Speed during this run",
         description: "Words per minute for each second of the run",
+        average: "per-second average",
         tick: (i) => `${i + 1}s`,
         point: (i) => `second ${i + 1}`,
       }),
@@ -666,6 +679,7 @@ export function renderResults(root: HTMLElement, data: ResultData): void {
       buildChart(data.progress, {
         title: "Your progress in this setup",
         description: "Words per minute of each past run in this setup",
+        average: "average of these runs",
         tick: (i) => `#${i + 1}`,
         point: (i) => `run ${i + 1}`,
       }),

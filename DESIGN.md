@@ -11,9 +11,10 @@ site shows every token and component in every theme, rendered by the app's own c
 2. **One colour for what matters.** `--accent` marks the caret, mistakes, records and
    state worth noticing: a toggle that is on, today's daily before you typed it, the
    current item in a menu. Nothing decorative gets colour.
-3. **Hairlines between things, surfaces on controls.** Rows and sections are split by
-   1 px rules. Anything you can press has a quiet surface and an edge. Only overlays
-   (command palette, menus, text editor) get a shadow.
+3. **Hairlines between things, glass on what you steer with.** Rows and sections are split
+   by 1 px rules. Anything you can press is glass: a quiet surface with a lit edge, floating
+   one layer above the paper. Pages, sections and cards stay paper, and only overlays
+   (command palette, menus, text editor) get a deep shadow.
 4. **Everything that moves, moves on a spring.** Moving things retarget one spring
    instead of starting a new animation, so speed carries over between keystrokes.
    Colour and hover changes fade quickly; nothing loops while you type.
@@ -62,21 +63,40 @@ Keys are drawn as keycaps (`.key`) wherever the interface names one.
 
 ### Glass
 
-Liquid glass is the material for controls, on by default and switched off under
-Settings › Look (or "liquid glass" in the palette); off draws the same controls flat.
-It lives in [`src/styles/glass.css`](src/styles/glass.css) and touches only what you press, plus
-the menus and the palette that float over the text. Pages, sections and cards stay paper.
+Liquid glass is the layer you steer with: on by default, switched off under Settings › Look
+(or "liquid glass" in the palette), and off whenever the system asks for less transparency.
+Off draws the same controls flat. It lives in [`src/styles/glass.css`](src/styles/glass.css)
+and touches only what you press, plus the menus and the palette that float over the text.
+Pages, sections and cards stay paper, and nothing paints a glow or a gradient behind content.
 
-- A body is a translucent tint with a sheen at the top, light on its upper left rim, fainter
-  light on the lower right, and a soft lift. The chosen option is a brighter lens on its track.
-- A light follows the pointer inside the control (`src/glass.ts` sets `--mx` and `--my` on the
-  control under it); pressing squeezes the glass to 96 % on `--spring-snappy`.
-- On paper and ash the glass is lighter than the page, as a lens would be; on the dark themes
-  it is ink at a low strength.
-- Only the floating menus and the palette blur what is behind them. The bars sit on a plain
-  background where a blur would show nothing and cost frames while you type. There is no SVG
-  refraction: it only runs in Chromium and has nothing to bend on a plain page.
-- `prefers-reduced-transparency` gets solid menus, `prefers-reduced-motion` no squeeze.
+- **The edge** is a stack of inset shadows (`--glass-spec`), so it follows any radius: a bright
+  line along the top, a fainter catch along the bottom, a Fresnel hairline all round, a soft
+  band 3 to 5 px inside the rim where thick glass bends the colour of the page, light thickness
+  under the top edge and dark thickness above the bottom one.
+- **Per theme.** On the dark themes (noir, void, sepia) the body is ink at 6 % and the lens ink at
+  14 %. On paper and ash it is clear white at 17 % with a lens at 50 %, a 1 px contact shadow and a
+  soft ambient one, so it reads as glass and not as white plastic. On klein, rosso, forest and
+  plum the body is the page colour itself, lighter and more saturated
+  (`oklch(from var(--bg) calc(l + 0.1) calc(c * 1.25) h / 0.55)`, with a `color-mix()` fallback),
+  so the colour glows under the glass instead of washing out.
+- **The pointer** lights the part of the rim that faces it (`src/glass.ts` sets `--mx` and `--my`
+  on the control under it), not a spot in the middle.
+- **Pressing** swells the glass to 106 % and lights it from the pointer; it springs back on
+  `--spring-snappy`.
+- **The chosen option** is a lens that sits above its labels and carries a copy of them,
+  magnified 1.12 times and kept in place under it, so labels it slides over swell as they pass.
+  Its two edges ride their own springs (the edge in front 380 / 28, the one behind 220 / 24):
+  it stretches toward where it is going, lifts to 106 % and brightens while it travels, and
+  settles round with a small overshoot. It can be dragged along the track, with a rubber band
+  past the ends, and snaps to the nearest option when let go. The loop stops once both springs rest.
+- **Blur** only where something is behind it. The menus and the palette always blur; in Chromium
+  they also bend the backdrop at their rim with an SVG displacement map built from Snell's law,
+  one per panel size, while Safari keeps the plain blur. The bars stay plain and only turn to glass
+  with a fine band while the results or `/me` scroll under them, never during a run. The scrollers
+  fade out at the edge that has more to show (`src/scroll-edges.ts`).
+- `prefers-reduced-transparency` draws everything flat, `prefers-contrast: more` gives solid
+  surfaces with a strong edge, and `prefers-reduced-motion` drops the stretch, the lift, the swell
+  and the overshoot.
 
 ## Type
 
@@ -121,7 +141,8 @@ physics. `prefers-reduced-motion` turns movement off.
 | Button | `src/styles/controls.css` | pill with a surface and an edge; `primary` is a block of ink, `quiet` has no edge, `small` sits in rows, `danger` is outlined in accent |
 | Keycap | `src/styles/controls.css` | `.key`: a key drawn with a heavier bottom edge, used in hints and on buttons |
 | Nav track | `src/styles/controls.css` | the places you can go as pills on one track, the current page filled; the app and the subpages share it |
-| Segment | `src/ui.ts` | options on a track with a filled thumb that slides to the chosen one on `--spring-snappy` |
+| Segment | `src/ui.ts` | options on a track with a glass lens on two springs that magnifies the labels it passes and can be dragged |
+| Theme cards | `src/ui.ts` | the nine themes in the settings as cards with an "Aa" in each theme; a locked one names its level on the card |
 | Toggle | `src/ui.ts` | outlined pill with a dot that fills with the accent when on |
 | Menu | `src/menu.ts` | opens from a button toward the side with more room, highlight slides between rows, any key that isn't for it closes it and goes to the test |
 | Setup bar | `src/setup-bar.ts` | time, words and quote on the track, the other modes in a menu with a line each; length and extras show only when the mode uses them |
@@ -144,8 +165,8 @@ physics. `prefers-reduced-motion` turns movement off.
 
 ## Don't
 
-- No gradients, glows or shadows on content. Glass on controls is the one exception, and it
-  stops at the control's edge.
+- No gradients, glows or shadows on content, and no ambient gradient behind it. Glass on
+  controls is the one exception, and it stops at the control's edge.
 - No second accent colour, and no colour without meaning.
 - No boxes around sections; use a hairline. Boxes belong to controls and cards you act on.
 - No bare words as buttons; anything you can press shows that it can be pressed.

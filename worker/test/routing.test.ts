@@ -126,6 +126,29 @@ describe("routing", () => {
     expect(assetPaths()).toContain("/404");
   });
 
+  it.each(["/race/AB", "/race/ABCDEFG", "/race/ABCDEF/more", "/race/", "/u/", "/u/a", "/u/someone/more"])(
+    "answers %s with the 404 page and a real 404 status",
+    async (path) => {
+      const response = await open(path);
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain("No page at this address");
+    },
+  );
+
+  it("serves a missing or private profile's page with a 404, and a public one with a 200", async () => {
+    const missing = await open("/u/nobody-here");
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(missing.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(missing.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(await missing.text()).toBe("profile page");
+    expect((await open("/u/someone")).status).toBe(404);
+    h.sqlite.prepare("UPDATE users SET public_profile = 1 WHERE username = 'someone'").run();
+    const shown = await open("/u/Someone");
+    expect(shown.status).toBe(200);
+    expect(shown.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+
   it("answers a thrown error with a JSON 500", async () => {
     const env = {
       ...h.env,

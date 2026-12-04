@@ -55,12 +55,17 @@ function section(title: string, ...children: Node[]): HTMLElement {
   return node;
 }
 
+/** "1 verified run", "2 verified runs": the noun follows the count. */
+export function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many;
+}
+
 function figures(totals: CommunityStats["totals"]): HTMLElement {
   const list = el("dl", "stats-figures");
   const items: [string, number][] = [
-    ["verified runs", totals.verifiedRuns],
-    ["typists", totals.accounts],
-    ["words typed", totals.words],
+    [plural(totals.verifiedRuns, "verified run", "verified runs"), totals.verifiedRuns],
+    [plural(totals.accounts, "typist", "typists"), totals.accounts],
+    [plural(totals.words, "word typed", "words typed"), totals.words],
     ["typed in the last day", totals.activeToday],
   ];
   for (const [label, value] of items) {
@@ -174,7 +179,11 @@ function render(stats: CommunityStats): HTMLElement[] {
             const figure = el("figure", "stats-figure");
             figure.append(
               distributionChart(stats.distribution),
-              el("figcaption", "", `${number.format(runs)} verified runs by words per minute.`),
+              el(
+                "figcaption",
+                "",
+                `${number.format(runs)} ${plural(runs, "verified run", "verified runs")} by words per minute.`,
+              ),
             );
             return figure;
           })(),
