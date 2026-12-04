@@ -34,6 +34,8 @@ body {
 
 body.ready {
   opacity: 1;
+  /* Chromium makes an element with an opacity animation a backdrop root, which kills every glass blur inside */
+  animation: none;
 }
 @keyframes reveal {
   to {
