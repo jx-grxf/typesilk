@@ -1,12 +1,21 @@
 import type { RankedSetup } from "../src/ranked";
 import { clearSession, currentUser, enabledProviders, renewSession, type SessionUser, sessionToken } from "./auth";
+import { forgetFriendData, openRequests } from "./friends";
 import { type Env, fail, json, sha256 } from "./http";
 import { forgetSetup } from "./leaderboard";
 import { validUsername } from "./names";
 import { forgetPublicProfile } from "./public";
 import { namesBody, parseBody } from "./schemas";
 
-type PublicUser = { id: string; username: string | null; displayName: string | null; publicProfile: boolean };
+type PublicUser = {
+  id: string;
+  username: string | null;
+  displayName: string | null;
+  publicProfile: boolean;
+  /** False until the account has said who may see its profile. */
+  visibilityAsked: boolean;
+  showPresence: boolean;
+};
 
 function publicUser(user: SessionUser): PublicUser {
   return {
@@ -14,15 +23,18 @@ function publicUser(user: SessionUser): PublicUser {
     username: user.username,
     displayName: user.display_name,
     publicProfile: user.public_profile === 1,
+    visibilityAsked: user.visibility_asked_at !== null,
+    showPresence: user.show_presence === 1,
   };
 }
 
-/** GET /api/me, on every page: who is signed in, and a renewed cookie when a session is due for one. */
+/** GET /api/me, on every page: the account, how many friend requests wait, the ways to sign in, and a renewed cookie when a session is due for one. */
 export async function readMe(request: Request, env: Env): Promise<Response> {
   const user = await currentUser(request, env);
+  const requests = user?.username ? await openRequests(env.DB, user.id) : 0;
   const renewed = user ? await renewSession(request, env) : null;
   return json(
-    { user: user ? publicUser(user) : null, providers: enabledProviders(env) },
+    { user: user ? publicUser(user) : null, requests, providers: enabledProviders(env) },
     200,
     renewed ? { "Set-Cookie": renewed } : {},
   );
@@ -62,6 +74,7 @@ export async function deleteAccount(request: Request, env: Env, user: SessionUse
     env.DB.prepare("DELETE FROM profile_shares WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM removed_bests WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM race_flags WHERE user_id = ?").bind(user.id),
+    ...forgetFriendData(env.DB, user.id, true),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM identities WHERE user_id = ?").bind(user.id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id),

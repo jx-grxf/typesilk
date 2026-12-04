@@ -39,6 +39,9 @@ export const namesBody = z.object({
 /** POST /api/me/public */
 export const publicBody = z.object({ public: z.boolean() });
 
+/** POST /api/friends/requests. The handler looks the name up, so the length cap is all this checks. */
+export const usernameBody = z.object({ username: z.string().max(40) });
+
 /** POST /api/daily/ticket. Whether the daily is today's depends on the clock, so the handler checks that. */
 export const ticketBody = z.object({ language: languageSchema, daily: integer });
 
