@@ -97,7 +97,7 @@ npm install
 npm run dev
 ```
 
-`npm test` runs the unit tests, `npm run build` makes a production build and `npm run deploy` publishes it as a Cloudflare worker. Accounts and the leaderboard need `npx wrangler d1 migrations apply typesilk --local` and a `.dev.vars` with `TICKET_SECRET` and the OAuth credentials. `node scripts/build-wordlists.mjs` rebuilds the English and German word lists from their sources.
+`npm test` runs the unit tests, `npm run test:e2e` the browser tests, `npm run build` makes a production build and `npm run deploy` publishes it as a Cloudflare worker. Accounts and the leaderboard need `npx wrangler d1 migrations apply typesilk --local` and a `.dev.vars` with `TICKET_SECRET` and the OAuth credentials. `node scripts/build-wordlists.mjs` rebuilds the English and German word lists from their sources.
 
 ## Under the hood
 
