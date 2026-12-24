@@ -17,6 +17,7 @@ export type WordListSize = (typeof WORD_LIST_SIZES)[number];
 const SIZE_COUNT: Record<WordListSize, number> = { "200": 200, "1k": 1000, "5k": 5000, "10k": 10000, "20k": 20000 };
 
 /** Frequency lists in public/words, fetched on first use. Spanish and French stop at their own 1k list. */
+// public/sw.js precaches the files for exactly these languages; keep the two lists the same
 const PUBLISHED: Partial<Record<Language, number>> = { english: 20000, german: 10000 };
 
 const unique = (text: string): string[] => [...new Set(text.split(" "))];

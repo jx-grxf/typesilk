@@ -316,6 +316,31 @@ export function moveThumb(thumb: HTMLElement, target: HTMLElement | undefined, a
   glide(state, left, right, top);
 }
 
+/**
+ * One tab stop per track: the arrows walk its options, as in any toolbar. Returns the call that
+ * makes the chosen option the tab stop, or the first one that can be pressed.
+ */
+export function rove(root: HTMLElement, buttons: HTMLButtonElement[]): (chosen: HTMLButtonElement | undefined) => void {
+  root.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const usable = buttons.filter((button) => !button.disabled);
+    const at = usable.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    let next: HTMLButtonElement | undefined;
+    if (step) next = usable[(at + step + usable.length) % usable.length];
+    else if (event.key === "Home") next = usable[0];
+    else if (event.key === "End") next = usable[usable.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    for (const button of buttons) button.tabIndex = button === next ? 0 : -1;
+    next.focus();
+  });
+  return (chosen) => {
+    const stop = chosen && !chosen.disabled ? chosen : buttons.find((button) => !button.disabled);
+    for (const button of buttons) button.tabIndex = button === stop ? 0 : -1;
+  };
+}
+
 /** A row of options on a track; the filled thumb slides to the chosen one on a spring instead of jumping. */
 export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) => void): Segment {
   const root = document.createElement("div");
@@ -329,14 +354,16 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = option.label;
-    button.addEventListener("click", () => {
+    button.addEventListener("click", (event) => {
       set(option.value);
-      button.blur();
+      // a pointer hands the keys back to the test; a key press keeps its place in the controls
+      if (event.detail > 0) button.blur();
       onSelect(option.value);
     });
     root.append(button);
     return button;
   });
+  const settle = rove(root, buttons);
   let current = value;
   let shown = value;
   function sync(): void {
@@ -348,6 +375,7 @@ export function segment<T>(options: Option<T>[], value: T, onSelect: (value: T) 
       button.disabled = locked !== null;
       button.title = locked ?? "";
     });
+    settle(buttons[index]);
     moveThumb(thumb, buttons[index], shown !== current);
     shown = current;
   }
@@ -451,6 +479,13 @@ function group(title: string): HTMLElement {
   return node;
 }
 
+/** Names the levels that still open a theme, and stops promising once every theme is open. */
+export function themeNote(level: number): string {
+  const ahead = Object.values(THEME_LEVELS).filter((at) => at > level);
+  if (ahead.length === 0) return "every theme is open";
+  return `more open up at level ${ahead.join(", ").replace(/, (\d+)$/, " and $1")}`;
+}
+
 export function buildPanel(
   root: HTMLElement,
   s: Settings,
@@ -508,9 +543,7 @@ export function buildPanel(
     stacked(
       row(
         "Theme",
-        `more open up at level ${Object.values(THEME_LEVELS)
-          .join(", ")
-          .replace(/, (\d+)$/, " and $1")}`,
+        themeNote(level()),
         (() => {
           const grid = themeGrid(
             () => s.theme,

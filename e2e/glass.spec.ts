@@ -39,6 +39,12 @@ const thumbOver = (page: Page, label: string) =>
     };
   }, label);
 
+test("the booted page carries no animation that would stop the glass from blurring", async ({ page }) => {
+  await openApp(page);
+  // an opacity animation on body makes it a backdrop root in Chromium, and no blur inside it shows
+  expect(await page.evaluate(() => getComputedStyle(document.body).animationName)).toBe("none");
+});
+
 test("/design draws every section, the result card included, without errors", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/design");

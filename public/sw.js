@@ -2,7 +2,8 @@
 // cache first, and word lists and sounds from the cache while a fresh copy loads behind them.
 const CACHE = "typesilk";
 const SHELL = ["/", "/me"];
-const WORDS = ["english", "german", "spanish", "french"].map((language) => `/words/${language}.txt`);
+// only the languages with a published long list have a file; Spanish and French ship theirs in the bundle
+const WORDS = ["english", "german"].map((language) => `/words/${language}.txt`);
 
 async function precache() {
   const cache = await caches.open(CACHE);
@@ -11,7 +12,9 @@ async function precache() {
   const html = await response.clone().text();
   await cache.put("/", response);
   const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
-  await cache.addAll([...assets, ...WORDS]);
+  await cache.addAll(assets);
+  // a word list that fails to load must not stop the app from working offline
+  await Promise.allSettled(WORDS.map((url) => cache.add(url)));
   // assets from older releases are never asked for again, and admin files never belonged here
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;

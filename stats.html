@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Typing stats from every verified run | typesilk</title>
-    <meta name="description" content="How fast typesilk's typists are: verified runs, the fastest of today and all time, the speed spread, languages and the letters people miss most." />
+    <title>Average typing speed, from every verified run | typesilk</title>
+    <meta name="description" content="The average and median typing speed in words per minute, from every run the typesilk server replayed key by key, with the spread, the fastest runs, languages and the letters people miss most." />
     <link rel="canonical" href="https://typesilk.com/stats" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="typesilk" />
-    <meta property="og:title" content="Typing stats from every verified run" />
-    <meta property="og:description" content="How fast typesilk's typists are: verified runs, the fastest of today and all time, the speed spread, languages and the letters people miss most." />
+    <meta property="og:title" content="Average typing speed, from every verified run" />
+    <meta property="og:description" content="The average and median typing speed in words per minute, from every run the typesilk server replayed key by key." />
     <meta property="og:url" content="https://typesilk.com/stats" />
     <meta property="og:image" content="https://typesilk.com/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -26,10 +26,16 @@
       <!-- shell:nav stats -->
     </header>
     <main class="page-body stats-page">
-      <h1>Stats</h1>
-      <p class="lead">Counted from verified runs and synced profiles. The numbers refresh every minute.</p>
+      <h1>Average typing speed</h1>
+      <p class="lead">Measured from every verified run on typesilk, with the spread, the fastest runs, languages and the letters people miss most. The numbers refresh every minute.</p>
       <p class="board-status" id="stats-status" role="status">Loading…</p>
       <div id="stats" hidden></div>
+      <section class="stats-about">
+        <h2>How it is measured</h2>
+        <p>Speed is in words per minute (wpm). A word counts as five correctly typed characters, so 60 wpm is 300 correct keystrokes a minute, and a word only counts once it is typed without a mistake.</p>
+        <p>The average and the median come from verified runs only: the daily and the ranked time and words tests of signed-in typists, whose keystrokes the server replays before it counts a run. Runs that look scripted are left out. The median is the speed half the runs beat, so a few very fast runs move it less than the average.</p>
+        <p><a href="/">Take the typing test</a> and see where you land.</p>
+      </section>
     </main>
     <!-- shell:footer en -->
   </body>

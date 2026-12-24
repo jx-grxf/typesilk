@@ -24,7 +24,7 @@ Most typing tests start a short animation for every key, so at speed each one is
 
 ## Languages
 
-English, German, Spanish and French, with optional punctuation and numbers. Word lists go from the 200 most common words up to 20,000 in English, 10,000 in German and 1,000 in Spanish and French.
+English, German, Spanish and French, with optional punctuation and numbers. Word lists go from the 200 most common words up to 20,000 in English, 10,000 in German and 1,000 in Spanish and French. Each language has its own page: https://typesilk.com/de, https://typesilk.com/es and https://typesilk.com/fr.
 
 ## How speed is measured
 
@@ -37,7 +37,7 @@ Words per minute (wpm) counts correct characters divided by five, per minute of 
 - Pressing t after a run starts a run built around those keys.
 - Your best run in each setup comes back as a ghost caret to race.
 - A streak and a words-per-day goal track daily practice.
-- The profile at /me shows level, best and average speed, a year of activity, records per setup and 26 badges.
+- The profile at /me shows level, best and average speed, a year of activity, records per setup and 40 badges.
 - c copies and s saves a 1200 × 630 image of a result.
 
 ## Look and sound

@@ -7,6 +7,7 @@ import { recordRace } from "../profile";
 import { ProfileStore } from "../profile-store";
 import { RACE_CODE, type RaceNote, type RoomState, raceWords, type ServerMessage } from "../race-protocol";
 import { loadSettings } from "../settings";
+import { browserStorage } from "../storage";
 import { RaceRunner } from "./runner";
 import { type CloseReason, RaceSocket } from "./socket";
 import { lobbyView, nameForm, paintRaceNote, paintTracks, resultsView, startView, tracksView } from "./view";
@@ -50,7 +51,7 @@ function setStatus(text: string): void {
 
 function readStoredName(): string {
   try {
-    return localStorage.getItem(NAME_KEY) ?? "";
+    return browserStorage.getItem(NAME_KEY) ?? "";
   } catch {
     return "";
   }
@@ -58,7 +59,7 @@ function readStoredName(): string {
 
 function storeName(name: string): void {
   try {
-    localStorage.setItem(NAME_KEY, name);
+    browserStorage.setItem(NAME_KEY, name);
   } catch {
     // private windows may refuse; the name is asked again next time
   }

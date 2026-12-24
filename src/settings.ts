@@ -1,5 +1,6 @@
 import { QUOTE_LENGTHS, type QuoteLength } from "./quotes";
 import { SOUND_PACKS, type SoundPack } from "./sound";
+import { browserStorage } from "./storage";
 import { SETTINGS_KEY as KEY, THEME_LEVELS, THEMES, type Theme } from "./themes";
 import { effectiveSize, type Language, WORD_LIST_SIZES, type WordListSize } from "./words";
 
@@ -42,6 +43,8 @@ export function normalizeGhost(value: unknown): GhostMode {
 
 export type Settings = {
   mode: Mode;
+  /** Where "type" in the nav goes back to from the daily. */
+  lastMode: (typeof MODES)[number];
   time: number;
   count: number;
   quoteLength: QuoteLength;
@@ -73,6 +76,7 @@ export type Settings = {
 
 export const DEFAULTS: Settings = {
   mode: "time",
+  lastMode: "time",
   time: 30,
   count: 50,
   quoteLength: "all",
@@ -102,10 +106,11 @@ export const DEFAULTS: Settings = {
 
 export function loadSettings(): Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
+    const raw = JSON.parse(browserStorage.getItem(KEY) ?? "{}") as Record<string, unknown>;
     const stored = { ...DEFAULTS, ...raw } as Settings;
     if (!THEMES.includes(stored.theme)) stored.theme = DEFAULTS.theme;
     if (!MODES.includes(stored.mode as (typeof MODES)[number]) && stored.mode !== "daily") stored.mode = DEFAULTS.mode;
+    if (!MODES.includes(stored.lastMode)) stored.lastMode = DEFAULTS.lastMode;
     if (!(GOALS as readonly number[]).includes(stored.dailyGoal)) stored.dailyGoal = DEFAULTS.dailyGoal;
     if (!WORD_LIST_SIZES.includes(stored.wordList)) stored.wordList = DEFAULTS.wordList;
     if (!SOUND_PACKS.includes(stored.soundPack)) stored.soundPack = DEFAULTS.soundPack;
@@ -122,7 +127,7 @@ export function loadSettings(): Settings {
 }
 
 export function saveSettings(settings: Settings): void {
-  localStorage.setItem(KEY, JSON.stringify(settings));
+  browserStorage.setItem(KEY, JSON.stringify(settings));
 }
 
 /** Records are kept per setup, because a 15s sprint and a 60s run aren't comparable. */
