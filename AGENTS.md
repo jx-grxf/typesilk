@@ -19,7 +19,7 @@ npm run test:e2e                     # Playwright in Chromium and WebKit against
 ```
 
 Run lint, test and build before a PR, and the e2e tests when layout, styles or key handling changed. They need
-`npx playwright install chromium webkit` once. For the API, build first and run `npx wrangler dev`; the README lists the
+`npx playwright install chromium webkit` once. CI runs them in Chromium only, so WebKit has to pass locally. For the API, build first and run `npx wrangler dev`; the README lists the
 local setup.
 
 ## Map
