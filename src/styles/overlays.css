@@ -426,7 +426,11 @@ body.account-open #account-dialog {
 .signin-links {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+.signin-links .signin-stay {
+  margin-left: 4px;
 }
 #account-dialog .signin-links {
   margin-top: var(--space-3);
@@ -584,7 +588,10 @@ body.touch:not(.has-keyboard):not(.show-profile) #touch-note {
 body.touch:not(.has-keyboard) :is(.again kbd, .profile-back kbd) {
   display: none;
 }
+/* the note and its links can be taller than a small phone, so the page grows and scrolls instead of running under the footer */
 body.touch:not(.has-keyboard) {
+  height: auto;
+  min-height: 100%;
   overflow-y: auto;
 }
 

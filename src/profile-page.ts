@@ -36,6 +36,8 @@ export class ProfilePage {
     const daily = $("daily-link").getAttribute("aria-current") === "page";
     $("type-link").setAttribute("aria-current", profile || daily ? "false" : "page");
     $("profile-button").setAttribute("aria-current", profile ? "page" : "false");
+    // on the profile esc goes back to the test, and the profile only opens between runs
+    $("esc-label").textContent = profile ? "back" : "settings";
   }
 
   get isOpen(): boolean {

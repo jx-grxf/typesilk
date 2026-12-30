@@ -39,8 +39,10 @@ export type CommunityStats = {
     activeToday: number;
   };
   fastest: { today: Highlight | null; allTime: Highlight | null };
+  /** Mean and median words per minute over every verified run; null before the first. */
+  speed: { average: number | null; median: number | null };
   distribution: { bucket: (typeof WPM_BUCKETS)[number]; runs: number }[];
-  languages: { language: string; runs: number }[];
+  languages: { language: string; runs: number; average: number }[];
   missedKeys: { key: string; presses: number; missRate: number }[];
 };
 
@@ -132,6 +134,7 @@ export async function loadStats(env: Env, now = Date.now()): Promise<CommunitySt
     buckets,
     languages,
     keys,
+    speed,
   ] = await env.DB.batch([
     env.DB.prepare(
       `SELECT COUNT(*) AS n FROM daily_runs JOIN users ON users.id = daily_runs.user_id
@@ -172,7 +175,8 @@ export async function loadStats(env: Env, now = Date.now()): Promise<CommunitySt
          FROM (${VERIFIED_RUNS}) GROUP BY bucket`,
     ),
     env.DB.prepare(
-      `SELECT language, COUNT(*) AS runs FROM (${VERIFIED_RUNS}) GROUP BY language ORDER BY runs DESC, language`,
+      `SELECT language, COUNT(*) AS runs, AVG(wpm) AS average FROM (${VERIFIED_RUNS})
+         GROUP BY language ORDER BY runs DESC, language`,
     ),
     env.DB.prepare(
       `SELECT letter.key AS key, SUM(COALESCE(json_extract(letter.value, '$.hits'), 0)) AS hits,
@@ -181,7 +185,17 @@ export async function loadStats(env: Env, now = Date.now()): Promise<CommunitySt
            json_each(profile_shares.data, '$.keys') AS letter
          WHERE ${NOT_BANNED} GROUP BY letter.key`,
     ),
+    // the median sits between the middle two runs of an even count
+    env.DB.prepare(
+      `SELECT (SELECT AVG(wpm) FROM (${VERIFIED_RUNS})) AS average,
+         (SELECT AVG(wpm) FROM (
+            SELECT wpm, ROW_NUMBER() OVER (ORDER BY wpm) AS place, COUNT(*) OVER () AS total FROM (${VERIFIED_RUNS})
+          ) WHERE place IN ((total + 1) / 2, (total + 2) / 2)) AS median`,
+    ),
   ]);
+  const speedRow = speed!.results[0] as { average: number | null; median: number | null } | undefined;
+  const oneDecimal = (value: number | null | undefined): number | null =>
+    typeof value === "number" ? Math.round(value * 10) / 10 : null;
 
   const dailyRuns = count(daily);
   const rankedRuns = count(ranked);
@@ -204,10 +218,12 @@ export async function loadStats(env: Env, now = Date.now()): Promise<CommunitySt
       today: highlight(fastToday!.results[0] as HighlightRow | undefined),
       allTime: highlight(fastEver!.results[0] as HighlightRow | undefined),
     },
+    speed: { average: oneDecimal(speedRow?.average), median: oneDecimal(speedRow?.median) },
     distribution: WPM_BUCKETS.map((bucket, index) => ({ bucket, runs: byBucket.get(index) ?? 0 })),
-    languages: (languages!.results as { language: string; runs: number }[]).map((row) => ({
+    languages: (languages!.results as { language: string; runs: number; average: number }[]).map((row) => ({
       language: row.language,
       runs: row.runs,
+      average: oneDecimal(row.average) ?? 0,
     })),
     missedKeys: missedKeys(keys!.results as { key: string; hits: number; misses: number }[]),
   };

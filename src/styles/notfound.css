@@ -7,6 +7,7 @@ body.nf {
 }
 
 .nf-main {
+  min-width: 0;
   align-self: center;
   padding-bottom: 12vh;
   padding-left: clamp(0px, 18vw, 340px);
@@ -17,6 +18,7 @@ body.nf {
   font-style: italic;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .nf-typed {
@@ -27,6 +29,9 @@ body.nf {
   font-size: clamp(3rem, 6.6vw, 7.4rem);
   line-height: 1.32;
   white-space: pre;
+  /* a long address runs out under the edge instead of widening the page on a phone */
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .nf-typed.nf-cut {

@@ -71,13 +71,27 @@ function text<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** The providers, and whether this browser keeps the sign-in: a year from the last visit, or until it closes. */
 function signInLinks(): HTMLElement {
   const row = text("p", "signin-links", "");
-  for (const provider of signInProviders()) {
+  const links = signInProviders().map((provider) => {
     const link = text("a", "btn", `Sign in with ${PROVIDER_NAMES[provider]}`);
     link.href = `/api/auth/${provider}`;
-    row.append(link);
-  }
+    return { provider, link };
+  });
+  const stay = text("button", "toggle-word signin-stay", "stay signed in");
+  stay.type = "button";
+  stay.setAttribute("aria-pressed", "true");
+  stay.title = "Keeps you signed in on this device for a year after your last visit";
+  stay.addEventListener("click", () => {
+    const on = stay.getAttribute("aria-pressed") !== "true";
+    stay.setAttribute("aria-pressed", String(on));
+    stay.title = on
+      ? "Keeps you signed in on this device for a year after your last visit"
+      : "Signs you out when the browser closes";
+    for (const { provider, link } of links) link.href = `/api/auth/${provider}${on ? "" : "?stay=0"}`;
+  });
+  row.append(...links.map(({ link }) => link), stay);
   return row;
 }
 

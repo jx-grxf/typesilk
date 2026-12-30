@@ -1,5 +1,6 @@
 import { type Account, currentAccount, loadAccount } from "./account";
 import { avatarNode } from "./avatar";
+import { dailyNumber } from "./daily-number";
 import { followPointer } from "./glass";
 
 // Runtime half of the subpage chrome. The links come from site-nav.ts at build time; this fills
@@ -42,3 +43,10 @@ export async function loadChromeAccount(): Promise<void> {
 
 // every subpage imports this file for its account chip, so the glass light starts here too
 followPointer();
+
+// the nav names today's daily the way the app's nav does; the unit tests load this file without a page
+if (typeof document !== "undefined") {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>(".site-nav a[data-today]")) {
+    link.textContent = `daily #${dailyNumber()}`;
+  }
+}

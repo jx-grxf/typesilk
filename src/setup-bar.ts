@@ -1,7 +1,7 @@
 import { Menu } from "./menu";
 import { QUOTE_LENGTHS } from "./quotes";
 import type { Mode, Settings } from "./settings";
-import { moveThumb, type Segment, segment, toggleWord } from "./ui";
+import { moveThumb, rove, type Segment, segment, toggleWord } from "./ui";
 import { LANGUAGES, type Language } from "./words";
 
 // The setup under the test. Three modes most people want stay on the track; the specialty modes
@@ -36,8 +36,9 @@ function modeTrack(settings: Settings, change: Change): Segment {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = mode;
-    button.addEventListener("click", () => {
-      button.blur();
+    button.addEventListener("click", (event) => {
+      // a pointer hands the keys back to the test; a key press keeps its place in the controls
+      if (event.detail > 0) button.blur();
       change({ mode });
     });
     root.append(button);
@@ -50,6 +51,7 @@ function modeTrack(settings: Settings, change: Change): Segment {
   root.append(more);
   const menu = new Menu(more, "more modes", (mode) => change({ mode: mode as Mode }));
   menu.root.classList.add("mode-menu");
+  const settle = rove(root, [...buttons, more]);
 
   let shown = settings.mode;
   function sync(): void {
@@ -69,6 +71,7 @@ function modeTrack(settings: Settings, change: Change): Segment {
     );
     const index = PRIMARY.indexOf(mode as (typeof PRIMARY)[number]);
     moveThumb(thumb, index >= 0 ? buttons[index] : special ? more : undefined, shown !== mode);
+    settle(index >= 0 ? buttons[index] : special ? more : undefined);
     shown = mode;
   }
   return { root, set: () => sync(), sync };

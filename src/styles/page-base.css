@@ -34,6 +34,11 @@ kbd {
   font-style: italic;
 }
 
+/* Windows draws a real scrollbar; reserving its room keeps the column still between long and short pages */
+html {
+  scrollbar-gutter: stable;
+}
+
 .page-head,
 .page-foot {
   display: flex;

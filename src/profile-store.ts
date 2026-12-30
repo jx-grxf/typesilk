@@ -1,5 +1,6 @@
 import { emptyProfile, type Profile } from "./profile";
 import { mergeProfiles, sanitizeProfile, subtractProfile } from "./profile-merge";
+import { browserStorage } from "./storage";
 
 // The local key predates sync: what it holds is this browser's own share of the profile.
 const OWN_KEY = "typesilk.profile";
@@ -67,7 +68,7 @@ export class ProfileStore {
   private listeners: (() => void)[] = [];
 
   constructor(
-    private storage: Storage = localStorage,
+    private storage: Storage = browserStorage,
     private request: Request = (url, init) => fetch(url, init),
   ) {
     this.own = loadOwn(storage);

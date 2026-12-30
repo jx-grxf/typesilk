@@ -1,5 +1,5 @@
 import type { RankedSetup } from "../src/ranked";
-import { clearSession, currentUser, enabledProviders, type SessionUser, sessionToken } from "./auth";
+import { clearSession, currentUser, enabledProviders, renewSession, type SessionUser, sessionToken } from "./auth";
 import { type Env, fail, json, sha256 } from "./http";
 import { forgetSetup } from "./leaderboard";
 import { validUsername } from "./names";
@@ -17,9 +17,15 @@ function publicUser(user: SessionUser): PublicUser {
   };
 }
 
+/** GET /api/me, on every page: who is signed in, and a renewed cookie when a session is due for one. */
 export async function readMe(request: Request, env: Env): Promise<Response> {
   const user = await currentUser(request, env);
-  return json({ user: user ? publicUser(user) : null, providers: enabledProviders(env) });
+  const renewed = user ? await renewSession(request, env) : null;
+  return json(
+    { user: user ? publicUser(user) : null, providers: enabledProviders(env) },
+    200,
+    renewed ? { "Set-Cookie": renewed } : {},
+  );
 }
 
 export async function updateNames(request: Request, env: Env, user: SessionUser): Promise<Response> {

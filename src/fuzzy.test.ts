@@ -21,6 +21,12 @@ describe("fuzzyFilter", () => {
     expect(fuzzyFilter(items, " ", (x) => x)).toEqual(items);
   });
 
+  it("puts the word you typed before letters scattered across others", () => {
+    const commands = ["custom shuffle turn on", "quote length medium", "theme paper", "test restart"];
+    expect(fuzzyFilter(commands, "the", (x) => x)[0]).toBe("theme paper");
+    expect(fuzzyFilter(commands, "rest", (x) => x)[0]).toBe("test restart");
+  });
+
   it("ranks the closest match first", () => {
     expect(fuzzyFilter(items, "pap", (x) => x)[0]).toBe("theme paper");
     expect(fuzzyFilter(items, "lc", (x) => x)[0]).toBe("layout classic");
